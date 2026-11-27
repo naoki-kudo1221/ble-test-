@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLM 距離計 接続テスト</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--line:#ccc;--acc:#0a5cd6;--ok:#0a7a2f;--ng:#b3261e;--box:#f4f6f8}
+@media (prefers-color-scheme:dark){:root{--bg:#151515;--fg:#eee;--mut:#aaa;--line:#444;--acc:#6aa5ff;--ok:#5fd37f;--ng:#ff8a80;--box:#222}}
+body{margin:0;padding:12px 16px;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+h1{font-size:18px;margin:4px 0 8px}h2{font-size:15px;margin:16px 0 6px;border-bottom:1px solid var(--line)}
+button{font:inherit;padding:10px 14px;margin:3px 3px 3px 0;border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:8px}
+button:disabled{opacity:.4}button.main{background:var(--acc);color:var(--bg)}
+select,input{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg);max-width:100%;box-sizing:border-box}
+pre{background:var(--box);padding:8px;border-radius:8px;overflow:auto;max-height:320px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:6px 0}
+.big{font-size:34px;font-weight:700}.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.ng{color:var(--ng)}
+</style></head><body>
+<h1>GLM 距離計 接続テスト（机の上で試す用）</h1>
+<p class="mut">Android の Chrome（https のページ）で開く。測定結果は Bosch の通信から推測した読み取りで、正しいとは限りません。値は必ず実測と比べてください。</p>
+<div id="support"></div>
+
+<h2>1. 接続</h2>
+<button class="main" id="bConnect">距離計をさがして接続</button>
+<button id="bDisc" disabled>切断</button>
+<div id="state" class="mut">未接続</div>
+<p class="mut">一覧に出なければ、距離計の Bluetooth を入れ直してから再度さがしてください。名前が出ない機種があるので、「すべての機器」から選びます。</p>
+
+<h2>2. 見えたサービス（結果を教えてください）</h2>
+<pre id="tree">（接続後に表示）</pre>
+
+<h2>3. 受信した値</h2>
+<div>最後の値：<span class="big" id="last">-</span> <span class="mut" id="lastInfo"></span></div>
+<div class="mut" id="stats">受信 0 件</div>
+<pre id="log"></pre>
+<button id="bCopy">ログをコピー</button><button id="bClear">消す</button>
+
+<h2>4. 命令を送る（試験）</h2>
+<div class="mut">書き込む先：<select id="wChar"></select></div>
+<button id="bEnable">① 有効化（C0 55 02 01 00 1A）</button>
+<button id="bTrigger">② 測定命令（C0 56 01 00 1E）</button>
+<button id="bDist">距離モード（C0 55 02 F1 01 EE）</button>
+<div style="margin-top:6px"><input id="hex" size="30" placeholder="任意のバイト列 例: C0 56 01 00 1E"> <button id="bSend">送る</button></div>
+<p class="mut">試し方：まず①、本体ボタンで1回測って値が出るか → 次に②だけで測れるか（「2回必要」という報告もあるので2回押す）→ 本体の連続測定中に値が流れるか。</p>
+
+<script>
+const $=id=>document.getElementById(id);
+const OPT=['02a6c0d0-0451-4000-b000-fb3210111989','0000fde8-0000-1000-8000-00805f9b34fb','00005301-0000-0041-5253-534f46540000',
+ 'generic_access','device_information','battery_service','0000180a-0000-1000-8000-00805f9b34fb'];
+let dev=null,server=null,chars=[],n=0,lastT=0,logLines=[];
+const hex=u8=>[...u8].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+function log(s){const t=new Date().toISOString().slice(11,23);const l=t+' '+s;logLines.push(l);if(logLines.length>400)logLines.shift();$('log').textContent=logLines.join('\n');$('log').scrollTop=1e9}
+function parseHex(s){const m=s.replace(/[^0-9a-fA-F]/g,'');if(!m||m.length%2)throw new Error('16進が不正');return Uint8Array.from(m.match(/../g).map(h=>parseInt(h,16)))}
+function onVal(c,ev){
+  const v=new Uint8Array(ev.target.value.buffer);const now=performance.now();const dt=lastT?Math.round(now-lastT):0;lastT=now;n++;
+  let note='';
+  if(v.length>=11&&v[0]===0xc0&&v[1]===0x55&&v[2]===0x10){
+    const f=new DataView(v.buffer,v.byteOffset).getFloat32(7,true);
+    note=' → float(7-10)='+f.toFixed(4)+' m（状態バイト='+v[3].toString(16)+'）';
+    if(v[3]===0x06&&isFinite(f)){$('last').textContent=(f*1000).toFixed(1)+' mm';$('lastInfo').textContent='('+f.toFixed(4)+' m)'}
+  }
+  log('受信['+c.uuid.slice(4,8)+'] '+hex(v)+note+(dt?'  +'+dt+'ms':''));
+  $('stats').textContent='受信 '+n+' 件';
+}
+async function connect(){
+  try{
+    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:OPT});
+    dev.addEventListener('gattserverdisconnected',()=>{$('state').textContent='切断されました';$('bDisc').disabled=true;log('切断')});
+    $('state').textContent='接続中… '+(dev.name||'(名前なし)');
+    server=await dev.gatt.connect();
+    const svcs=await server.getPrimaryServices();
+    chars=[];let tree='';
+    for(const s of svcs){
+      tree+='サービス '+s.uuid+'\n';
+      let cs=[];try{cs=await s.getCharacteristics()}catch(e){tree+='  (特性を取得できず: '+e.message+')\n'}
+      for(const c of cs){
+        const p=['read','write','writeWithoutResponse','notify','indicate'].filter(k=>c.properties[k]).join(',');
+        tree+='  特性 '+c.uuid+'  ['+p+']\n';chars.push(c);
+      }
+    }
+    $('tree').textContent=tree||'（サービスが見えません）';
+    const sel=$('wChar');sel.innerHTML='';
+    chars.filter(c=>c.properties.write||c.properties.writeWithoutResponse).forEach((c,i)=>{const o=document.createElement('option');o.value=chars.indexOf(c);o.textContent=c.uuid;sel.appendChild(o)});
+    for(const c of chars){
+      if(c.properties.notify||c.properties.indicate){
+        try{await c.startNotifications();c.addEventListener('characteristicvaluechanged',e=>onVal(c,e));log('購読 '+c.uuid+(c.properties.notify?' (通知)':' (インディケーション)'))}
+        catch(e){log('購読失敗 '+c.uuid+' : '+e.message)}
+      }
+    }
+    $('state').innerHTML='<span class="ok">接続済み</span> '+(dev.name||'(名前なし)');
+    $('bDisc').disabled=false;log('接続完了');
+  }catch(e){$('state').innerHTML='<span class="ng">失敗: '+e.message+'</span>';log('失敗 '+e.name+': '+e.message)}
+}
+async function send(bytes){
+  try{
+    const c=chars[+$('wChar').value];if(!c)throw new Error('書き込み先がありません');
+    log('送信['+c.uuid.slice(4,8)+'] '+hex(bytes));
+    if(c.properties.write)await c.writeValue(bytes);else await c.writeValueWithoutResponse(bytes);
+  }catch(e){log('送信失敗 '+e.name+': '+e.message)}
+}
+$('bConnect').onclick=connect;
+$('bDisc').onclick=()=>{if(dev&&dev.gatt.connected)dev.gatt.disconnect()};
+$('bEnable').onclick=()=>send(Uint8Array.of(0xc0,0x55,0x02,0x01,0x00,0x1a));
+$('bTrigger').onclick=()=>send(Uint8Array.of(0xc0,0x56,0x01,0x00,0x1e));
+$('bDist').onclick=()=>send(Uint8Array.of(0xc0,0x55,0x02,0xf1,0x01,0xee));
+$('bSend').onclick=()=>{try{send(parseHex($('hex').value))}catch(e){log(e.message)}};
+$('bClear').onclick=()=>{logLines=[];$('log').textContent='';n=0;$('stats').textContent='受信 0 件'};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('tree').textContent+'\n\n'+logLines.join('\n'));log('コピーしました')}catch(e){log('コピー失敗: '+e.message)}};
+if(!navigator.bluetooth){$('support').innerHTML='<p class="ng">このブラウザは Web Bluetooth に対応していません（Android の Chrome で開いてください）。</p>';$('bConnect').disabled=true}
+else if(!window.isSecureContext){$('support').innerHTML='<p class="ng">https のページとして開いていません。</p>'}
+</script></body></html>
