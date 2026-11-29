@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>連射テスト</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--line:#ccc;--acc:#0a5cd6;--ok:#0a7a2f;--ng:#b3261e;--warn:#9a6700;--box:#f4f6f8}
+@media (prefers-color-scheme:dark){:root{--bg:#151515;--fg:#eee;--mut:#aaa;--line:#444;--acc:#6aa5ff;--ok:#5fd37f;--ng:#ff8a80;--warn:#f0c050;--box:#222}}
+*{box-sizing:border-box}
+body{margin:0;padding:12px 16px 60px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,sans-serif;max-width:1100px}
+h1{font-size:20px;margin:4px 0 4px}h2{font-size:17px;margin:20px 0 8px;border-bottom:1px solid var(--line);padding-bottom:2px}
+button{font:inherit;font-size:17px;padding:12px 18px;margin:4px 6px 4px 0;border:2px solid var(--acc);background:transparent;color:var(--acc);border-radius:10px;min-height:52px}
+button:disabled{opacity:.35}button.main{background:var(--acc);color:var(--bg);font-weight:700}
+button.huge{font-size:24px;padding:18px 30px;min-height:76px;min-width:220px}
+button.stop{border-color:var(--ng);background:var(--ng);color:#fff}
+select,input{font:inherit;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--box);color:var(--fg);max-width:100%}
+label{display:inline-block;margin:4px 14px 4px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+pre{background:var(--box);padding:8px;border-radius:8px;overflow:auto;max-height:300px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:6px 0}
+.mut{color:var(--mut);font-size:14px}.ok{color:var(--ok)}.ng{color:var(--ng)}.warn{color:var(--warn)}
+#vwrap{position:relative;background:#000;border-radius:10px;overflow:hidden;margin:8px 0}
+video{display:block;width:100%;max-height:55vh;object-fit:contain;background:#000}
+#count{position:absolute;left:10px;top:8px;color:#fff;font-size:34px;font-weight:800;text-shadow:0 0 6px #000}
+#tilt{position:absolute;right:10px;top:10px;color:#fff;font-size:15px;text-shadow:0 0 4px #000;text-align:right}
+.status{padding:8px 10px;border-radius:8px;background:var(--box);margin:6px 0}
+table{border-collapse:collapse;font-size:13px;width:100%}
+th,td{border:1px solid var(--line);padding:3px 5px;text-align:right;white-space:nowrap}
+th{background:var(--box);position:sticky;top:0}
+td.l,th.l{text-align:left}
+.tbl{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:6px}
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;margin:6px 0}
+.sum div{background:var(--box);border-radius:8px;padding:6px 10px}
+.sum b{display:block;font-size:20px}
+.thumbs{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.thumbs figure{margin:0;width:120px;font-size:11px;text-align:center}
+.thumbs img{width:120px;height:80px;object-fit:cover;border-radius:4px;border:3px solid transparent}
+.thumbs img.blur{border-color:var(--ng)}
+#arOverlay{position:fixed;inset:0;color:#fff;text-shadow:0 0 5px #000,0 0 2px #000;font-size:18px;background:transparent}
+#arTop{position:absolute;left:0;right:0;top:0;padding:10px 12px;background:rgba(0,0,0,.35)}
+#arDist{font-size:30px;font-weight:800;display:block}
+#arPrev{position:absolute;right:8px;top:110px;width:38vw;image-rendering:pixelated;border:2px solid #fff;border-radius:6px;background:#000}
+#arCross{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 4px #000}
+#arCross:after{content:'';position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;background:#ff2d2d;border-radius:50%}
+#arBtns{position:absolute;left:0;right:0;bottom:18px;text-align:center}
+#arBtns button{background:rgba(0,0,0,.45);color:#fff;border-color:#fff}
+#arBtns button.main{background:#0a5cd6;border-color:#0a5cd6}
+#arLegend{position:absolute;right:8px;top:80px;font-size:13px}
+details{margin:6px 0}summary{cursor:pointer;font-weight:600;padding:6px 0}
+</style></head><body>
+<h1>連射テスト（Safariで何枚・何秒おきに撮れるか）</h1>
+<p class="mut">本体アプリとは別の試しページです。撮った写真と記録はこのページの中だけにあり、どこにも送りません。「書き出し」を押すとiPadの「ファイル」→ダウンロードに保存されます。ページを閉じたり再読み込みすると消えます。</p>
+
+<h2>1. カメラの準備</h2>
+<div class="row">
+  <label>解像度
+    <select id="res">
+      <option value="1280x720">1280×720</option>
+      <option value="1920x1080" selected>1920×1080（本体アプリと同じ）</option>
+      <option value="3840x2160">3840×2160（4K）</option>
+      <option value="4032x3024">4032×3024（4:3 最大を試す）</option>
+    </select></label>
+  <label>コマ数/秒
+    <select id="fps"><option value="30" selected>30</option><option value="60">60</option></select></label>
+</div>
+<div class="row">
+  <button id="bCam" class="main">カメラ開始</button>
+  <button id="bSensor">傾きセンサーを許可</button>
+</div>
+<div id="camStat" class="status">まだカメラを開始していません。</div>
+<div id="vwrap"><video id="v" playsinline muted autoplay></video><div id="count"></div><div id="tilt"></div></div>
+<div id="expBox" class="row" hidden></div>
+<div id="zwBox" class="row" hidden></div>
+
+<h2>2. 連射</h2>
+<div class="row">
+  <label>撮り方
+    <select id="method"></select></label>
+  <label>間隔
+    <select id="interval">
+      <option value="0" selected>最速（新しいコマが来るたび）</option>
+      <option value="100">0.1秒おき</option>
+      <option value="200">0.2秒おき</option>
+      <option value="333">0.33秒おき</option>
+      <option value="500">0.5秒おき</option>
+    </select></label>
+  <label>止め方
+    <select id="stopBy">
+      <option value="n10">10枚</option>
+      <option value="n20">20枚</option>
+      <option value="n30" selected>30枚</option>
+      <option value="n60">60枚</option>
+      <option value="s3">3秒</option>
+      <option value="s5">5秒</option>
+      <option value="s10">10秒</option>
+    </select></label>
+  <label>JPEG画質
+    <select id="q"><option value="0.8">0.8</option><option value="0.92" selected>0.92</option><option value="1">1.0</option></select></label>
+</div>
+<div class="row">
+  <button id="bShoot" class="main huge" disabled>連射開始</button>
+  <button id="bStop" class="stop huge" hidden>止める</button>
+</div>
+<div id="shootStat" class="status">カメラを開始すると押せます。押したら、iPadを横にゆっくり動かしてください。</div>
+<p class="mut">撮り方の違い：「canvas」はその場で写真にする（確実、ただし重いと遅くなる）。「ImageBitmap」は先に画面のコマを確保して、撮り終わってから写真にする（速いが、枚数に上限あり）。「ImageCapture」はSafariに無いことが多く、無ければ出ません。</p>
+
+<h2>2-2. 距離を色で見る（Androidのスマホのみ）</h2>
+<p class="mut">スマホがカメラに写った物までの距離を測り、近い物を赤、遠い物を青で色分けして見せます。真ん中の丸の所の距離も数字で出ます。手前の筋と奥の筋を見分けられるか試すためのものです。<br>※連射とは同時に使えません。終わったら「カメラ開始」を押し直すと連射に戻れます。iPadのSafariでは使えません。</p>
+<div class="row"><button id="bAR" class="main huge" disabled>距離を色で見る</button></div>
+<div id="arStat" class="status">使えるか調べています…</div>
+<div id="depthList"></div>
+<div id="arOverlay" hidden>
+  <div id="arTop"><span id="arDist">--</span><span id="arInfo">スマホをゆっくり左右に動かしてください</span></div>
+  <div id="arLegend">近い <span style="color:#ff4040">■</span><span style="color:#ffd400">■</span><span style="color:#40d040">■</span><span style="color:#40a0ff">■</span> 遠い</div>
+  <canvas id="arPrev" width="90" height="160"></canvas>
+  <div id="arCross"></div>
+  <div id="arBtns"><button id="bArSave" class="main huge">この画面を保存</button><button id="bArEnd" class="huge">終わる</button><div id="arCount"></div></div>
+</div>
+
+<h2>2-3. ピントをずらして連射（Androidのスマホのみ）</h2>
+<p class="mut">ピントを近くから遠くへ少しずつ動かしながら、写真を撮ります。画面を升目に分けて、升目ごとに「一番くっきり写ったときのピントの位置」を出します。手前の筋と奥の筋で、くっきりするピントの位置がずれるかを見るためのものです。<b>撮っている間（約3〜5秒）は、スマホを動かさないでください。</b></p>
+<div class="row"><label>枚数 <select id="fSteps"><option value="10">10枚</option><option value="15" selected>15枚</option><option value="20">20枚</option></select></label>
+<button id="bFocus" class="main huge" disabled>ピントをずらして連射</button></div>
+<div id="fStat" class="status">「カメラ開始」を押すと使えるか分かります。</div>
+<div id="fOut"></div>
+
+<h2>2-4. ライト点滅で連射（Androidのスマホのみ）</h2>
+<p class="mut">スマホのライトを点けた写真と消した写真を、交互に撮ります。ライトの光は近い物ほど強く当たるので、「点けたら明るさが大きく変わった所＝近い物」と見分けられるかを見ます。<b>撮っている間（約3秒）は、スマホを動かさないでください。</b>暗めの場所の方が差が出やすいです。</p>
+<div class="row"><label>回数 <select id="tPairs"><option value="4">点けて消して×4回</option><option value="6" selected>×6回</option><option value="10">×10回</option></select></label>
+<button id="bTorch" class="main huge" disabled>ライト点滅で連射</button></div>
+<div id="tStat" class="status">「カメラ開始」を押すと使えるか分かります。</div>
+<div id="tOut"></div>
+
+<h2>3. 結果</h2>
+<div id="runs"><p class="mut">まだ撮っていません。</p></div>
+
+<h2>4. 書き出し</h2>
+<div class="row">
+  <button id="bZip" disabled>全部まとめて書き出し（写真＋記録 zip）</button>
+  <button id="bCsv" disabled>記録だけ（CSV）</button>
+  <button id="bJson" disabled>記録だけ（JSON）</button>
+  <button id="bShare" disabled hidden>共有（zip）</button>
+  <button id="bClear" disabled>撮った分を消す</button>
+</div>
+<div id="expStat" class="mut"></div>
+
+<h2>5. 参考：カメラアプリの写真からシャッター速度を読む</h2>
+<p class="mut">ブラウザからはシャッター速度（露出時間）が取れないことが多いので、その代わりです。iPadの「カメラ」アプリで同じ場所を撮った写真（連写した写真でも可）を選ぶと、写真に入っている露出時間・ISO・撮影時刻を読みます。選んだ写真の中身は送りません。</p>
+<div class="row"><input id="exifIn" type="file" accept="image/*" multiple></div>
+<div id="exifOut"></div>
+
+<h2>6. この端末で使える機能（自動で調べた結果）</h2>
+<pre id="env">調べています…</pre>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const v=$('v');
+const S={stream:null,track:null,caps:null,settings:null,meta:null,metaN:0,orient:null,motion:null,runs:[],shooting:false,exif:[],sensorAsked:false};
+const pad=(n,k=2)=>String(n).padStart(k,'0');
+const f1=x=>x==null||isNaN(x)?'':(+x).toFixed(1), f0=x=>x==null||isNaN(x)?'':Math.round(x)+'', f3=x=>x==null||isNaN(x)?'':(+x).toFixed(3);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function stamp(){const d=new Date();return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds());}
+
+/* ---------- 端末で使える機能 ---------- */
+const SUP={
+  getUserMedia:!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia),
+  ImageCapture:typeof window.ImageCapture==='function',
+  requestVideoFrameCallback:'requestVideoFrameCallback' in HTMLVideoElement.prototype,
+  createImageBitmap:typeof window.createImageBitmap==='function',
+  OffscreenCanvas:typeof window.OffscreenCanvas==='function',
+  DeviceOrientationEvent:typeof window.DeviceOrientationEvent!=='undefined',
+  orientationNeedsPermission:typeof (window.DeviceOrientationEvent||{}).requestPermission==='function',
+  DeviceMotionEvent:typeof window.DeviceMotionEvent!=='undefined',
+  shareFiles:!!(navigator.canShare),
+  secureContext:window.isSecureContext,
+};
+function envText(){
+  const o={ページ:'連射テスト 2026-11-29版5',userAgent:navigator.userAgent,画面:screen.width+'x'+screen.height+' dpr'+devicePixelRatio,使える機能:SUP,距離:window.AR?{確認:AR.support,方式:AR.usage,データ形式:AR.format,ボタン表示:AR.overlay,メモ:AR.err}:null,
+    supportedConstraints:(navigator.mediaDevices&&navigator.mediaDevices.getSupportedConstraints)?navigator.mediaDevices.getSupportedConstraints():null,
+    getCapabilities:S.caps,getSettings:S.settings};
+  return o;
+}
+function showEnv(){$('env').textContent=JSON.stringify(envText(),null,1);}
+const METHODS=[
+  {id:'canvas',name:'canvas（その場でJPEG）',ok:()=>true},
+  {id:'bitmap',name:'ImageBitmap（先に確保→後でJPEG）',ok:()=>SUP.createImageBitmap},
+  {id:'grab',name:'ImageCapture.grabFrame',ok:()=>SUP.ImageCapture},
+  {id:'photo',name:'ImageCapture.takePhoto（写真モード）',ok:()=>SUP.ImageCapture},
+];
+for(const m of METHODS){ if(!m.ok()) continue; const o=document.createElement('option'); o.value=m.id; o.textContent=m.name; $('method').appendChild(o); }
+showEnv();
+if(!SUP.secureContext) $('camStat').innerHTML='<span class="ng">https のページで開いていないため、カメラが使えません。GitHub Pages のURL（https://…）で開いてください。</span>';
+
+/* ---------- 傾きセンサー ---------- */
+function onOrient(e){S.orient={alpha:e.alpha,beta:e.beta,gamma:e.gamma,t:performance.now()};}
+function onMotion(e){const r=e.rotationRate||{},a=e.accelerationIncludingGravity||{},b=e.acceleration||{};S.motion={rotA:r.alpha,rotB:r.beta,rotG:r.gamma,ax:b.x,ay:b.y,az:b.z,gx:a.x,gy:a.y,gz:a.z,t:performance.now()};}
+function startSensors(){window.addEventListener('deviceorientation',onOrient);window.addEventListener('devicemotion',onMotion);}
+$('bSensor').onclick=async()=>{
+  try{
+    if(SUP.orientationNeedsPermission){
+      const r1=await DeviceOrientationEvent.requestPermission();
+      let r2='granted'; try{ if(typeof DeviceMotionEvent.requestPermission==='function') r2=await DeviceMotionEvent.requestPermission(); }catch(_){}
+      if(r1!=='granted') throw new Error('許可されませんでした（'+r1+'）');
+      if(r2!=='granted') $('camStat').insertAdjacentHTML('beforeend','<br><span class="warn">回転の速さ（モーション）は許可されませんでした</span>');
+    }
+    startSensors(); S.sensorAsked=true; $('bSensor').textContent='傾きセンサー：使用中'; $('bSensor').disabled=true;
+  }catch(e){ alertBox('傾きセンサーを使えません：'+(e.message||e)); }
+};
+function alertBox(msg){$('shootStat').innerHTML='<span class="ng">'+esc(msg)+'</span>';}
+setInterval(()=>{const o=S.orient,m=S.motion; if(!o&&!m){$('tilt').textContent='';return;}
+  $('tilt').innerHTML=(o?'前後 '+f1(o.beta)+'° 左右 '+f1(o.gamma)+'°':'')+(m&&m.rotA!=null?'<br>回転 '+f0(Math.hypot(m.rotA||0,m.rotB||0,m.rotG||0))+'°/秒':'');},250);
+
+/* ---------- カメラ ---------- */
+$('bCam').onclick=startCam;
+async function startCam(){
+  try{
+    if(!SUP.getUserMedia) throw new Error('このブラウザではカメラを使えません');
+    if(S.stream){ S.stream.getTracks().forEach(t=>t.stop()); S.stream=null; }
+    const [w,h]=$('res').value.split('x').map(Number), fps=+$('fps').value;
+    $('camStat').textContent='カメラを開いています…（許可を求められたら「許可」）';
+    S.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:w},height:{ideal:h},frameRate:{ideal:fps}}});
+    v.srcObject=S.stream; await v.play();
+    await new Promise(ok=>{ if(v.videoWidth) ok(); else v.onloadedmetadata=()=>ok(); });
+    S.track=S.stream.getVideoTracks()[0];
+    S.caps=S.track.getCapabilities?S.track.getCapabilities():'getCapabilities なし';
+    S.settings=S.track.getSettings?S.track.getSettings():'getSettings なし';
+    S.req={width:w,height:h,frameRate:fps};
+    const st=S.settings||{};
+    $('camStat').innerHTML='<b>カメラ使用中</b>：映像 '+v.videoWidth+'×'+v.videoHeight+'（頼んだのは '+w+'×'+h+'）／コマ数 '+(st.frameRate!=null?f1(st.frameRate):'不明')+'/秒'+
+      (st.exposureTime!=null?'／シャッター速度 '+shutterText(st.exposureTime/10000)+(st.iso!=null?'・ISO '+st.iso:''):'／<span class="warn">露出時間（シャッター速度）はこのブラウザでは取れません</span>')+
+      '<br><span class="mut">カメラ名：'+esc(S.track.label||'不明')+'</span>';
+    buildExpCtl(); buildZW(); startMetaLoop(); showEnv();
+    checkFT(); $('bShoot').disabled=false; $('shootStat').textContent='準備できました。「連射開始」を押して、iPadを横にゆっくり動かしてください。';
+    S.track.onended=()=>{$('camStat').innerHTML='<span class="ng">カメラが止まりました。「カメラ開始」をもう一度押してください。</span>';$('bShoot').disabled=true;};
+  }catch(e){ $('camStat').innerHTML='<span class="ng">カメラを開けませんでした：'+esc(e.name||'')+' '+esc(e.message||e)+'</span>'; showEnv(); }
+}
+// ズーム倍率と色の固定（Android Chromeなど対応する端末だけ）
+function zwNow(){ try{ const st=S.track.getSettings(); return {ズーム倍率:st.zoom??null,色の調整:st.whiteBalanceMode??null,色温度K:st.colorTemperature??null}; }catch(_){ return {}; } }
+function zwText(){ const z=zwNow(); return (z.ズーム倍率!=null?'今のズーム '+(+z.ズーム倍率).toFixed(1)+'倍':'')+(z.色の調整?'・色 '+(z.色の調整==='manual'?'固定':'自動')+(z.色温度K?'（'+z.色温度K+'K）':''):''); }
+function buildZW(){
+  const box=$('zwBox'); box.innerHTML=''; const c=S.caps||{}; const parts=[];
+  const now=document.createElement('span'); now.className='mut';
+  const upd=async()=>{ await sleep(400); S.settings=S.track.getSettings(); showEnv(); now.textContent=zwText(); };
+  if(c.zoom&&c.zoom.max>c.zoom.min){
+    const zs=document.createElement('select'); zs.id='zoomSel';
+    for(const z of [1,1.5,2,3,4,6,8]) if(z>=c.zoom.min&&z<=c.zoom.max) zs.add(new Option('ズーム '+z+'倍',String(z)));
+    try{ const cur=S.track.getSettings().zoom; if(cur!=null) zs.value=String([...zs.options].map(o=>+o.value).reduce((a,b)=>Math.abs(b-cur)<Math.abs(a-cur)?b:a)); }catch(_){}
+    zs.onchange=async()=>{ try{ await S.track.applyConstraints({advanced:[{zoom:+zs.value}]}); }catch(e){ alertBox('ズームを変えられません：'+(e.message||e)); } upd(); };
+    parts.push(zs);
+  } else parts.push(Object.assign(document.createElement('span'),{className:'warn',textContent:'ズーム：この端末・ブラウザでは変えられません'}));
+  if(c.whiteBalanceMode&&c.whiteBalanceMode.includes&&c.whiteBalanceMode.includes('manual')){
+    const ws=document.createElement('select'); ws.id='wbSel';
+    ws.add(new Option('色 自動','auto')); ws.add(new Option('色 今の色で固定','lock'));
+    if(c.colorTemperature) for(const [k,t] of [[5000,'晴れ 5000K'],[6500,'曇り・日陰 6500K'],[4000,'蛍光灯 4000K'],[3000,'電球 3000K']]) if(k>=c.colorTemperature.min&&k<=c.colorTemperature.max) ws.add(new Option('色 '+t,String(k)));
+    ws.onchange=async()=>{ try{
+        if(ws.value==='auto') await S.track.applyConstraints({advanced:[{whiteBalanceMode:'continuous'}]});
+        else if(ws.value==='lock'){ const ct=S.track.getSettings().colorTemperature; await S.track.applyConstraints({advanced:[ct>0?{whiteBalanceMode:'manual',colorTemperature:ct}:{whiteBalanceMode:'manual'}]}); }
+        else await S.track.applyConstraints({advanced:[{whiteBalanceMode:'manual',colorTemperature:+ws.value}]});
+      }catch(e){ alertBox('色を固定できません：'+(e.message||e)); } upd(); };
+    parts.push(ws);
+  } else parts.push(Object.assign(document.createElement('span'),{className:'warn',textContent:'色の固定：この端末・ブラウザではできません'}));
+  box.append('ズームと色：',...parts,now); now.textContent=zwText(); box.hidden=false;
+}
+
+// 露出の操作ができる端末だけ出す（Androidのchromeなど）。exposureTimeの単位は0.1ミリ秒
+function shutterText(sec){ if(sec==null||!(sec>0)) return ''; return sec>=0.5?sec.toFixed(1)+'秒':'1/'+Math.round(1/sec)+'秒'; }
+function expNow(){ try{ const st=S.track.getSettings(); return (st.exposureTime!=null?'今のシャッター速度 '+shutterText(st.exposureTime/10000):'')+(st.iso!=null?'・ISO '+st.iso:'')+(st.exposureMode?'（'+(st.exposureMode==='manual'?'手動':'自動')+'）':''); }catch(_){ return ''; } }
+function buildExpCtl(){
+  const box=$('expBox'); box.innerHTML=''; const c=S.caps||{};
+  if(!(c.exposureMode&&c.exposureMode.includes&&c.exposureMode.includes('manual')&&c.exposureTime)){ box.hidden=true; return; }
+  const {min,max}=c.exposureTime;
+  const sel=document.createElement('select'); sel.id='expSel';
+  sel.add(new Option('シャッター 自動','0'));
+  for(const d of [1000,500,250,125]){ const raw=10000/d; if(raw>=min&&raw<=max) sel.add(new Option('シャッター 1/'+d+'秒',String(raw))); }
+  const iso=document.createElement('select'); iso.id='isoSel'; iso.add(new Option('ISO 指定なし','0'));
+  if(c.iso) for(const k of [100,200,400,800,1600,3200]) if(k>=c.iso.min&&k<=c.iso.max) iso.add(new Option('ISO '+k,String(k)));
+  if(!c.iso) iso.hidden=true;
+  const now=document.createElement('span'); now.className='mut'; now.id='expNow';
+  const apply=async()=>{
+    try{
+      const x=+sel.value, k=+iso.value;
+      if(!x){ await S.track.applyConstraints({advanced:[{exposureMode:'continuous'}]}); iso.value='0'; iso.disabled=true; }
+      else { iso.disabled=false; const o={exposureMode:'manual',exposureTime:x}; if(k) o.iso=k; await S.track.applyConstraints({advanced:[o]}); }
+      await sleep(400); S.settings=S.track.getSettings(); showEnv(); now.textContent=expNow();
+    }catch(e){ alertBox('露出を変えられません：'+(e.message||e)); }
+  };
+  sel.onchange=apply; iso.onchange=apply; iso.disabled=true;
+  box.append('露出（この端末は変えられます）：',sel,iso,now); now.textContent=expNow(); box.hidden=false;
+}
+// 新しいコマが来た時刻を記録（取りこぼし・同じコマの重複を見る）
+function startMetaLoop(){
+  if(!SUP.requestVideoFrameCallback) return;
+  const cb=(now,meta)=>{ S.meta=Object.assign({now},meta); S.metaN++; if(S.onFrame) S.onFrame(now,meta); v.requestVideoFrameCallback(cb); };
+  v.requestVideoFrameCallback(cb);
+}
+
+/* ---------- 鮮明さ（本体アプリと同じ式） ---------- */
+// 本体：960px幅に縮めた白黒画像で、4近傍ラプラシアンの絶対値の平均（間引き幅 w/320）
+function toGray(img){const {data,width:w,height:h}=img,g=new Uint8Array(w*h);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(data[j]*77+data[j+1]*151+data[j+2]*28)>>8;return g;}
+function sharpness(g,w,h){let s=0,n=0;const st=Math.max(1,(w/320)|0);for(let y=2;y<h-2;y+=st){const r=y*w;for(let x=2;x<w-2;x+=st){const i=r+x;s+=Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]);n++;}}return n?s/n:0;}
+const scv=document.createElement('canvas'), sctx=scv.getContext('2d',{willReadFrequently:true});
+function measure(src,W,H){
+  // ① 本体と同じ：960px幅に縮めて全体
+  const k=Math.min(1,960/W); scv.width=Math.round(W*k); scv.height=Math.round(H*k);
+  sctx.drawImage(src,0,0,scv.width,scv.height); const a=sctx.getImageData(0,0,scv.width,scv.height);
+  const s960=sharpness(toGray(a),a.width,a.height);
+  // ② 真ん中を等倍で（細かさ＝解像度の違いが出る）
+  const cw=Math.min(640,W),ch=Math.min(640,H); scv.width=cw; scv.height=ch;
+  sctx.drawImage(src,(W-cw)/2,(H-ch)/2,cw,ch,0,0,cw,ch); const b=sctx.getImageData(0,0,cw,ch);
+  const sc=sharpness(toGray(b),cw,ch);
+  let m=0; for(let i=0;i<b.data.length;i+=4) m+=b.data[i]*77+b.data[i+1]*151+b.data[i+2]*28; m=m/256/(b.data.length/4);
+  return {s960,sCenter:sc,bright:m};
+}
+
+/* ---------- 連射 ---------- */
+$('bShoot').onclick=shoot; $('bStop').onclick=()=>{S.stopReq=true;};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function nextFrame(){return new Promise(r=>{ if(!SUP.requestVideoFrameCallback){requestAnimationFrame(()=>r(null));return;} const old=S.onFrame; S.onFrame=(now,meta)=>{S.onFrame=old;r(meta);}; });}
+function snapSensors(){const o=S.orient||{},m=S.motion||{};return {beta:o.beta,gamma:o.gamma,alpha:o.alpha,rotRate:(m.rotA!=null)?Math.hypot(m.rotA||0,m.rotB||0,m.rotG||0):null,rotA:m.rotA,rotB:m.rotB,rotG:m.rotG,ax:m.ax,ay:m.ay,az:m.az};}
+
+async function shoot(){
+  if(S.shooting||!S.stream) return;
+  const method=$('method').value, interval=+$('interval').value, stopBy=$('stopBy').value, q=+$('q').value;
+  const maxN=stopBy[0]==='n'?+stopBy.slice(1):9999, maxMs=stopBy[0]==='s'?+stopBy.slice(1)*1000:1e9;
+  const W=v.videoWidth,H=v.videoHeight;
+  let cap=maxN, capNote='';
+  if(method==='bitmap'){ const lim=Math.floor(900e6/(W*H*4)); if(lim<cap){cap=Math.max(5,lim); capNote='（ImageBitmapは記憶の量の都合で'+cap+'枚まで）';} }
+  S.settings=S.track.getSettings?S.track.getSettings():S.settings;
+  const run={no:S.runs.length+1,startedAt:new Date().toISOString(),method,interval,stopBy,jpegQ:q,videoW:W,videoH:H,req:S.req,settings:S.settings,shots:[],errors:[],skippedBusy:0,note:capNote};
+  S.shooting=true; S.stopReq=false; $('bShoot').hidden=true; $('bStop').hidden=false; $('bCam').disabled=true;
+  $('shootStat').textContent='撮っています…横にゆっくり動かしてください'+capNote;
+  const t0=performance.now(); let pending=0, ic=null, lastT=null, lastPF=null;
+  if(method==='grab'||method==='photo'){ try{ ic=new ImageCapture(S.track); if(method==='photo'){ try{run.photoCaps=await ic.getPhotoCapabilities();}catch(e){run.photoCaps='取れない:'+e.message;} } }catch(e){ run.errors.push('ImageCapture作成失敗:'+e.message); } }
+  const bitmaps=[];
+  try{
+    while(run.shots.length<cap && performance.now()-t0<maxMs && !S.stopReq){
+      let meta=null;
+      if(method==='canvas'&&pending>=4){ run.skippedBusy++; await (interval===0?nextFrame():sleep(5)); continue; }   // JPEG化が追いつかない→このコマは飛ばす
+      if(interval===0){ meta=await nextFrame(); }
+      else { const due=t0+run.shots.length*interval, w=due-performance.now(); if(w>0) await sleep(w); meta=S.meta; }
+      // 直前に撮ったのと同じコマなら、新しいコマが来るまで待つ（同じ写真を2枚撮らない）
+      let guard=0; while(meta&&lastPF!=null&&meta.presentedFrames<=lastPF&&guard++<10&&!S.stopReq){ run.waitedSame=(run.waitedSame||0)+1; meta=await nextFrame(); }
+      if(S.stopReq) break;
+      const idx=run.shots.length, tCall=performance.now();
+      const sh={i:idx+1,t:tCall-t0,dt:lastT==null?null:tCall-lastT,method,sens:snapSensors(),
+        presentedFrames:meta?meta.presentedFrames:null,mediaTime:meta?meta.mediaTime:null,captureTime:meta&&meta.captureTime!=null?meta.captureTime-t0:null,
+        frameGap:(meta&&lastPF!=null)?meta.presentedFrames-lastPF:null};
+      try{ const st=S.track.getSettings(); if(st.exposureTime!=null){ sh.expRaw=st.exposureTime; sh.expSec=st.exposureTime/10000; sh.shutter=shutterText(sh.expSec); } if(st.iso!=null) sh.iso=st.iso; sh.zoom=st.zoom; sh.wb=st.whiteBalanceMode; sh.ct=st.colorTemperature; if(st.exposureMode) sh.expMode=st.exposureMode; }catch(_){}
+      lastT=tCall; if(meta) lastPF=meta.presentedFrames;
+      try{
+        if(method==='canvas'){
+          const c=document.createElement('canvas'); c.width=W; c.height=H; const cx=c.getContext('2d');
+          cx.drawImage(v,0,0,W,H); sh.grabMs=performance.now()-tCall; sh.w=W; sh.h=H;
+          pending++; sh._p=new Promise(res=>c.toBlob(b=>{pending--; sh.encMs=performance.now()-tCall; sh.blob=b; res();},'image/jpeg',q));
+        } else if(method==='bitmap'){
+          const bm=await createImageBitmap(v); sh.grabMs=performance.now()-tCall; sh.w=bm.width; sh.h=bm.height; bitmaps.push([sh,bm]);
+        } else if(method==='grab'){
+          const bm=await ic.grabFrame(); sh.grabMs=performance.now()-tCall; sh.w=bm.width; sh.h=bm.height; bitmaps.push([sh,bm]);
+        } else if(method==='photo'){
+          const b=await ic.takePhoto(); sh.grabMs=performance.now()-tCall; sh.encMs=sh.grabMs; sh.blob=b;
+        }
+      }catch(e){ sh.err=(e.name||'')+' '+(e.message||e); run.errors.push('#'+(idx+1)+' '+sh.err); if(run.errors.length>5) break; }
+      run.shots.push(sh); $('count').textContent=run.shots.length+'枚';
+    }
+    run.durationMs=performance.now()-t0;
+    $('shootStat').textContent='写真にしています…（少し待ってください）';
+    await Promise.all(run.shots.map(s=>s._p).filter(Boolean));
+    // ImageBitmapなどを写真に
+    for(const [sh,bm] of bitmaps){
+      const c=document.createElement('canvas'); c.width=bm.width; c.height=bm.height; c.getContext('2d').drawImage(bm,0,0);
+      const te=performance.now(); sh.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q)); sh.encMs=performance.now()-te; bm.close&&bm.close();
+    }
+    // 鮮明さ（撮り終わってから測る＝撮影の速さに影響させない）
+    let k=0;
+    for(const sh of run.shots){
+      k++; if(k%3===0){ $('shootStat').textContent='鮮明さを測っています… '+k+'/'+run.shots.length; await sleep(0); }
+      if(!sh.blob) continue; sh.bytes=sh.blob.size;
+      try{ const bm=await createImageBitmap(sh.blob); sh.w=bm.width; sh.h=bm.height; Object.assign(sh,measure(bm,bm.width,bm.height)); bm.close&&bm.close(); }
+      catch(e){ try{ const im=await blobImg(sh.blob); sh.w=im.naturalWidth; sh.h=im.naturalHeight; Object.assign(sh,measure(im,sh.w,sh.h)); }catch(e2){ sh.err=(sh.err||'')+' 鮮明さ測れず'; } }
+    }
+    const mx=Math.max(0,...run.shots.map(s=>s.s960||0));
+    for(const sh of run.shots){ if(sh.s960!=null){ sh.sRatio=mx?sh.s960/mx:null; sh.blur=sh.s960<mx*0.55; } delete sh._p; }
+    summarize(run); S.runs.push(run);
+  }catch(e){ run.errors.push('止まりました:'+(e.message||e)); summarize(run); S.runs.push(run); }
+  finally{
+    S.shooting=false; $('bShoot').hidden=false; $('bStop').hidden=true; $('bCam').disabled=false; $('count').textContent='';
+    const r=S.runs[S.runs.length-1];
+    $('shootStat').innerHTML=r?('<b>'+r.no+'回目：'+r.sum.n+'枚 / '+f1(r.durationMs/1000)+'秒（1秒あたり '+f1(r.sum.perSec)+'枚）</b>'+(r.errors.length?'<br><span class="ng">'+esc(r.errors.slice(0,3).join(' / '))+'</span>':'')):'';
+    renderRuns(); setExp(true);
+  }
+}
+function blobImg(b){return new Promise((ok,ng)=>{const u=URL.createObjectURL(b),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000);};im.onerror=ng;im.src=u;});}
+function stats(a){a=a.filter(x=>x!=null&&!isNaN(x)); if(!a.length) return {}; const s=[...a].sort((x,y)=>x-y); return {mean:a.reduce((p,c)=>p+c,0)/a.length,min:s[0],max:s[s.length-1],med:s[s.length>>1]};}
+function summarize(run){
+  const ok=run.shots.filter(s=>s.blob);
+  const dts=stats(run.shots.filter(s=>!s.skipped).map(s=>s.dt));
+  const dupl=run.shots.filter(s=>s.frameGap===0).length, drop=run.interval?null:run.shots.reduce((p,s)=>p+(s.frameGap>1?s.frameGap-1:0),0);
+  run.sum={n:ok.length,perSec:ok.length/(run.durationMs/1000||1),dt:dts,grab:stats(run.shots.map(s=>s.grabMs)),enc:stats(run.shots.map(s=>s.encMs)),
+    bytes:stats(ok.map(s=>s.bytes)),s960:stats(ok.map(s=>s.s960)),sCenter:stats(ok.map(s=>s.sCenter)),blurN:ok.filter(s=>s.blur).length,
+    rot:stats(run.shots.map(s=>s.sens&&s.sens.rotRate)),exp:stats(run.shots.map(s=>s.expSec)),iso:stats(run.shots.map(s=>s.iso)),waitedSame:run.waitedSame||0,dupl,drop,skippedBusy:run.skippedBusy,
+    res:ok.length?(ok[0].w+'×'+ok[0].h):''};
+}
+const MNAME=Object.fromEntries(METHODS.map(m=>[m.id,m.name]));
+function renderRuns(){
+  const box=$('runs'); if(!S.runs.length){box.innerHTML='<p class="mut">まだ撮っていません。</p>';return;}
+  box.innerHTML='';
+  for(const r of [...S.runs].reverse()){
+    const s=r.sum, d=document.createElement('details'); d.open=(r===S.runs[S.runs.length-1]);
+    d.innerHTML='<summary>'+r.no+'回目　'+esc(MNAME[r.method]||r.method)+'／'+(r.interval?r.interval/1000+'秒おき':'最速')+'／'+r.videoW+'×'+r.videoH+(r.settings&&r.settings.zoom!=null?'／ズーム'+(+r.settings.zoom).toFixed(1)+'倍':'')+'　→ '+s.n+'枚・平均 '+f0(s.dt.mean)+'ms おき'+(s.blurN?'・<span class="ng">ブレ '+s.blurN+'枚</span>':'')+'</summary>';
+    const g=document.createElement('div'); g.className='sum';
+    const cell=(k,val,sub)=>'<div>'+k+'<b>'+val+'</b><span class="mut">'+(sub||'')+'</span></div>';
+    g.innerHTML=cell('撮れた枚数',s.n+'枚',f1(r.durationMs/1000)+'秒間')+cell('1秒あたり',f1(s.perSec)+'枚','')+
+      cell('間隔（平均）',f0(s.dt.mean)+' ms','最短 '+f0(s.dt.min)+'／最長 '+f0(s.dt.max))+
+      cell('写真の大きさ',s.res,'1枚 約'+f0((s.bytes.mean||0)/1024)+' KB')+
+      cell('取り込み時間',f0(s.grab.mean)+' ms','写真化まで '+f0(s.enc.mean)+' ms')+
+      cell('鮮明さ（本体と同じ式）',f1(s.s960.mean),'最低 '+f1(s.s960.min)+'／最高 '+f1(s.s960.max))+
+      cell('真ん中の細かさ（等倍）',f1(s.sCenter.mean),'解像度の比較用')+
+      cell('ブレ判定',s.blurN+'枚','最高の55%未満＝本体と同じ目安')+
+      cell('飛んだコマ',s.drop==null?'対象外':s.drop+'コマ',(s.drop==null?'間隔指定のため／':'')+'同じコマの重複 '+s.dupl+(s.skippedBusy?'／処理待ちで飛ばし '+s.skippedBusy:''))+
+      cell('シャッター速度',s.exp.mean!=null?shutterText(s.exp.mean):'取れない',s.exp.mean!=null?('最速 '+shutterText(s.exp.min)+'／最遅 '+shutterText(s.exp.max)+(s.iso.mean!=null?'／ISO '+f0(s.iso.min)+(s.iso.max!==s.iso.min?'〜'+f0(s.iso.max):''):'')):'（iPadは取れない見込み）')+
+      cell('回転の速さ（平均）',s.rot.mean!=null?f0(s.rot.mean)+'°/秒':'センサー未許可',s.rot.max!=null?'最大 '+f0(s.rot.max):'');
+    d.appendChild(g);
+    if(r.errors.length) d.insertAdjacentHTML('beforeend','<p class="ng">エラー：'+esc(r.errors.join(' / '))+'</p>');
+    if(r.note) d.insertAdjacentHTML('beforeend','<p class="warn">'+esc(r.note)+'</p>');
+    const th=document.createElement('div'); th.className='thumbs';
+    for(const sh of r.shots){ if(!sh.blob) continue; if(!sh.url) sh.url=URL.createObjectURL(sh.blob);
+      th.insertAdjacentHTML('beforeend','<figure><img src="'+sh.url+'" class="'+(sh.blur?'blur':'')+'" loading="lazy"><figcaption>#'+sh.i+' '+f0(sh.t)+'ms<br>鮮明 '+f1(sh.s960)+(sh.blur?' <span class="ng">ブレ</span>':'')+'</figcaption></figure>'); }
+    d.appendChild(th);
+    const tb=document.createElement('div'); tb.className='tbl';
+    tb.innerHTML='<table><thead><tr><th>#</th><th>時刻ms</th><th>間隔ms</th><th>取込ms</th><th>写真化ms</th><th>幅×高</th><th>KB</th><th>鮮明さ</th><th>比</th><th>真ん中</th><th>明るさ</th><th>コマ差</th><th>前後°</th><th>左右°</th><th>回転°/s</th><th>シャッター</th><th>ISO</th><th class="l">メモ</th></tr></thead><tbody>'+
+      r.shots.map(sh=>'<tr><td>'+sh.i+'</td><td>'+f0(sh.t)+'</td><td>'+f0(sh.dt)+'</td><td>'+f0(sh.grabMs)+'</td><td>'+f0(sh.encMs)+'</td><td>'+(sh.w?sh.w+'×'+sh.h:'')+'</td><td>'+f0((sh.bytes||0)/1024)+'</td><td>'+f1(sh.s960)+'</td><td>'+f3(sh.sRatio)+'</td><td>'+f1(sh.sCenter)+'</td><td>'+f0(sh.bright)+'</td><td>'+(sh.frameGap??'')+'</td><td>'+f1(sh.sens.beta)+'</td><td>'+f1(sh.sens.gamma)+'</td><td>'+f0(sh.sens.rotRate)+'</td><td>'+esc(sh.shutter||'')+'</td><td>'+(sh.iso??'')+'</td><td class="l">'+(sh.blur?'<span class="ng">ブレ</span> ':'')+(sh.skipped?'飛ばし ':'')+esc(sh.err||'')+'</td></tr>').join('')+'</tbody></table>';
+    d.appendChild(tb); box.appendChild(d);
+  }
+}
+
+/* ---------- 書き出し ---------- */
+function setExp(on){ on=on||S.runs.length>0||S.depth.length>0||S.focus.length>0||S.torch.length>0; for(const id of ['bZip','bCsv','bJson','bClear']) $(id).disabled=!on; $('bShare').hidden=!SUP.shareFiles; $('bShare').disabled=!on; }
+const COLS=[['回','run'],['撮り方','method'],['間隔設定ms','interval'],['#','i'],['時刻ms','t'],['間隔ms','dt'],['取込ms','grabMs'],['写真化ms','encMs'],['幅','w'],['高さ','h'],['バイト','bytes'],
+  ['鮮明さ_本体式','s960'],['鮮明さ比','sRatio'],['ブレ','blur'],['真ん中の細かさ','sCenter'],['明るさ','bright'],['表示コマ番号','presentedFrames'],['コマ差','frameGap'],['映像時刻s','mediaTime'],['撮影時刻ms','captureTime'],
+  ['前後傾き','beta'],['左右傾き','gamma'],['方位','alpha'],['回転速さ','rotRate'],['回転a','rotA'],['回転b','rotB'],['回転g','rotG'],['加速x','ax'],['加速y','ay'],['加速z','az'],['露出時間_秒','expSec'],['シャッター速度','shutter'],['ISO','iso'],['露出モード','expMode'],['ズーム倍率','zoom'],['色の調整','wb'],['色温度K','ct'],['エラー','err'],['ファイル','file']];
+function fileName(r,sh){return 'run'+pad(r.no)+'/'+pad(sh.i,3)+'.jpg';}
+function rowsFlat(){const out=[];for(const r of S.runs)for(const sh of r.shots){const o=Object.assign({run:r.no,method:r.method,interval:r.interval,file:sh.blob?fileName(r,sh):''},sh,sh.sens);delete o.sens;delete o.blob;delete o.url;out.push(o);}return out;}
+function toCSV(){const rows=rowsFlat();const q=x=>{if(x==null)return'';if(typeof x==='number')return String(Math.round(x*1000)/1000);if(typeof x==='boolean')return x?'1':'0';const s=String(x);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  return '﻿'+COLS.map(c=>c[0]).join(',')+'\n'+rows.map(o=>COLS.map(c=>q(o[c[1]])).join(',')).join('\n')+'\n';}
+function toJSON(){return JSON.stringify({環境:envText(),回:S.runs.map(r=>{const o=Object.assign({},r);o.shots=r.shots.map(sh=>{const x=Object.assign({},sh);delete x.blob;delete x.url;x.file=sh.blob?fileName(r,sh):'';return x;});return o;}),カメラアプリの写真:S.exif,距離:S.depth.map(d=>d.meta),ピント:S.focus.map(f=>f.meta),ライト:S.torch.map(t=>t.meta)},null,1);}
+function summaryCSV(){const h=['回','撮り方','間隔設定ms','解像度','枚数','秒','1秒あたり','間隔平均ms','間隔最短','間隔最長','シャッター平均','ISO平均','ズーム倍率','色の調整','色温度K','取込平均ms','写真化平均ms','鮮明さ平均','鮮明さ最低','ブレ枚数','飛んだコマ','重複','処理待ち飛ばし','回転平均°/s','エラー'];
+  return '﻿'+h.join(',')+'\n'+S.runs.map(r=>{const s=r.sum;return [r.no,r.method,r.interval,s.res,s.n,f1(r.durationMs/1000),f1(s.perSec),f0(s.dt.mean),f0(s.dt.min),f0(s.dt.max),shutterText(s.exp.mean),f0(s.iso.mean),(r.settings&&r.settings.zoom)??'',(r.settings&&r.settings.whiteBalanceMode)??'',(r.settings&&r.settings.colorTemperature)??'',f0(s.grab.mean),f0(s.enc.mean),f1(s.s960.mean),f1(s.s960.min),s.blurN,s.drop,s.dupl,s.skippedBusy,f0(s.rot.mean),'"'+r.errors.join(' / ').replace(/"/g,'""')+'"'].join(',');}).join('\n')+'\n';}
+function exifCSV(){if(!S.exif.length)return null;const h=['ファイル','機種','露出時間s','シャッター速度','F値','ISO','撮影時刻','秒以下','前の写真との差ms','幅','高さ','メモ'];
+  return '﻿'+h.join(',')+'\n'+S.exif.map(e=>[e.name,e.model,e.exposure,e.shutterText,e.fnum,e.iso,e.dt,e.subsec,e.diffMs,e.w,e.h,e.note].map(x=>x==null?'':'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n')+'\n';}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+$('bCsv').onclick=()=>{download(new Blob([toCSV()],{type:'text/csv'}),'burst_log_'+stamp()+'.csv');$('expStat').textContent='CSVを書き出しました。iPadは「ファイル」→ダウンロードに入ります。';};
+$('bJson').onclick=()=>{download(new Blob([toJSON()],{type:'application/json'}),'burst_log_'+stamp()+'.json');$('expStat').textContent='JSONを書き出しました。';};
+$('bClear').onclick=()=>{ if(!confirm('撮った写真と記録を消します。書き出しは済みましたか？')) return; for(const r of S.runs)for(const sh of r.shots){if(sh.url)URL.revokeObjectURL(sh.url);} S.runs=[]; S.depth=[]; S.focus=[]; S.torch=[]; $('fOut').innerHTML=''; $('tOut').innerHTML=''; renderRuns(); renderDepth(); setExp(false); $('expStat').textContent='消しました。'; };
+async function makeZip(){
+  $('expStat').textContent='zipを作っています…';
+  const files=[];const enc=new TextEncoder();
+  files.push({name:'summary.csv',data:enc.encode(summaryCSV())});
+  files.push({name:'shots.csv',data:enc.encode(toCSV())});
+  files.push({name:'log.json',data:enc.encode(toJSON())});
+  const ex=exifCSV(); if(ex) files.push({name:'camera_app_exif.csv',data:enc.encode(ex)});
+  for(const r of S.runs)for(const sh of r.shots){ if(sh.blob) files.push({name:fileName(r,sh),data:new Uint8Array(await sh.blob.arrayBuffer())}); }
+  for(const f of S.focus){ const b='focus'+pad(f.meta.no)+'/';
+    files.push({name:b+'focus.csv',data:enc.encode(f.csv)}); files.push({name:b+'meta.json',data:enc.encode(JSON.stringify(f.meta,null,1))});
+    if(f.map) files.push({name:b+'best_map.png',data:new Uint8Array(await f.map.arrayBuffer())});
+    for(const st of f.steps) if(st.blob) files.push({name:b+pad(st.i,2)+'_pinto'+st.fd.toFixed(3)+'.jpg',data:new Uint8Array(await st.blob.arrayBuffer())}); }
+  for(const t of S.torch){ const b='light'+pad(t.meta.no)+'/';
+    files.push({name:b+'light.csv',data:enc.encode(t.csv)}); files.push({name:b+'meta.json',data:enc.encode(JSON.stringify(t.meta,null,1))});
+    if(t.diff) files.push({name:b+'diff.png',data:new Uint8Array(await t.diff.arrayBuffer())});
+    for(const st of t.steps) if(st.blob) files.push({name:b+pad(st.i,2)+(st.on?'_on':'_off')+'.jpg',data:new Uint8Array(await st.blob.arrayBuffer())}); }
+  for(const d of S.depth){ const b='depth/d'+pad(d.meta.no)+'_';
+    files.push({name:b+'meta.json',data:enc.encode(JSON.stringify(d.meta,null,1))});
+    if(d.raw) files.push({name:b+'raw.bin',data:d.raw});
+    if(d.csv) files.push({name:b+'meters.csv',data:enc.encode(d.csv)});
+    if(d.color) files.push({name:b+'color.png',data:new Uint8Array(await d.color.arrayBuffer())});
+    if(d.cam) files.push({name:b+'camera.jpg',data:new Uint8Array(await d.cam.arrayBuffer())}); }
+  return zipStore(files);
+}
+$('bZip').onclick=async()=>{try{const z=await makeZip();download(z,'burst_test_'+stamp()+'.zip');$('expStat').textContent='zip（'+f1(z.size/1048576)+' MB）を書き出しました。iPadは「ファイル」→ダウンロードに入ります。';}catch(e){$('expStat').innerHTML='<span class="ng">書き出しに失敗：'+esc(e.message||e)+'</span>';}};
+$('bShare').onclick=async()=>{try{const z=await makeZip();const f=new File([z],'burst_test_'+stamp()+'.zip',{type:'application/zip'});
+  if(!navigator.canShare({files:[f]})) throw new Error('この端末はzipの共有に対応していません。「全部まとめて書き出し」を使ってください');
+  await navigator.share({files:[f]});$('expStat').textContent='共有しました。';}catch(e){ if(e.name!=='AbortError') $('expStat').innerHTML='<span class="ng">共有できません：'+esc(e.message||e)+'</span>';}};
+
+// zip（無圧縮）を作る：外部の部品を使わない
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date();
+  const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  for(const f of files){
+    const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);
+    h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nm,f.data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);
+    c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm); off+=30+nm.length+sz;
+  }
+  let cl=0;for(const x of cen)cl+=x.byteLength;
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
+}
+
+/* ---------- 距離を色で見る（WebXR depth-sensing・Android Chrome/ARCore） ---------- */
+S.depth=[];
+var AR={session:null,gl:null,ref:null,binding:null,saveReq:false,frameN:0,overlay:false,support:null,err:null};
+function depthColor(d){ // 近い=赤 → 黄 → 緑 → 青=遠い（0.3〜3m）。0は不明=黒
+  if(!(d>0)) return [0,0,0];
+  const t=Math.max(0,Math.min(1,(d-0.3)/2.7)), h=t*220, c=1, x=c*(1-Math.abs((h/60)%2-1));
+  let r,g,b; if(h<60){r=c;g=x;b=0;}else if(h<120){r=x;g=c;b=0;}else if(h<180){r=0;g=c;b=x;}else{r=0;g=x;b=c;}
+  return [r*255|0,g*255|0,b*255|0];
+}
+async function arCheck(){
+  const b=$('bAR');
+  if(!navigator.xr){ AR.support='WebXRなし'; $('arStat').innerHTML='<span class="warn">この端末・ブラウザでは使えません（Androidのスマホで、Chromeで開いてください）。</span>'; return; }
+  try{ const ok=await navigator.xr.isSessionSupported('immersive-ar'); AR.support=ok?'immersive-ar可':'immersive-ar不可';
+    if(!ok){ $('arStat').innerHTML='<span class="warn">この端末では使えません（Googleの「ARサービス」に対応したAndroidが必要です）。</span>'; return; }
+    b.disabled=false; $('arStat').textContent='使えそうです。「距離を色で見る」を押してください（最初に許可を求められたら「許可」）。';
+  }catch(e){ AR.support='確認失敗:'+e.message; $('arStat').innerHTML='<span class="warn">使えるか確認できませんでした：'+esc(e.message||e)+'</span>'; }
+  showEnv();
+}
+$('bAR').onclick=startAR;
+$('bArSave').onclick=e=>{ e.stopPropagation(); AR.saveReq=true; };
+$('bArEnd').onclick=e=>{ e.stopPropagation(); if(AR.session) AR.session.end(); };
+for(const id of ['bArSave','bArEnd']) $(id).addEventListener('beforexrselect',e=>e.preventDefault());
+async function startAR(){
+  if(S.shooting||AR.session) return;
+  // 連射のカメラを止めて、カメラを明け渡す
+  if(S.stream){ S.stream.getTracks().forEach(t=>t.stop()); S.stream=null; v.srcObject=null; $('bShoot').disabled=true;
+    $('camStat').textContent='距離を見ているあいだは連射のカメラを止めています。戻るときは「カメラ開始」を押してください。'; }
+  const ov=$('arOverlay'); ov.hidden=false; AR.err=null;
+  const opts={requiredFeatures:['depth-sensing'],optionalFeatures:['dom-overlay','camera-access'],domOverlay:{root:ov},
+    depthSensing:{usagePreference:['cpu-optimized','gpu-optimized'],dataFormatPreference:['luminance-alpha','float32']}};
+  let ses;
+  try{ ses=await navigator.xr.requestSession('immersive-ar',opts); }
+  catch(e){ ov.hidden=true; AR.err=(e.name||'')+' '+(e.message||e);
+    $('arStat').innerHTML='<span class="ng">始められませんでした。'+(e.name==='NotSupportedError'?'この端末は距離の測定に対応していないようです。':'')+'</span><br><span class="mut">詳しく：'+esc(AR.err)+'</span>'; showEnv(); return; }
+  AR.session=ses; AR.frameN=0; AR.usage=ses.depthUsage; AR.format=ses.depthDataFormat; AR.overlay=!!ses.domOverlayState;
+  try{
+    const cv=document.createElement('canvas'); AR.gl=cv.getContext('webgl2',{xrCompatible:true})||cv.getContext('webgl',{xrCompatible:true});
+    ses.updateRenderState({baseLayer:new XRWebGLLayer(ses,AR.gl)});
+    AR.ref=await ses.requestReferenceSpace('local');
+    try{ AR.binding=new XRWebGLBinding(ses,AR.gl); }catch(_){ AR.binding=null; }
+  }catch(e){ AR.err='準備失敗:'+(e.message||e); ses.end(); return; }
+  ses.addEventListener('end',onAREnd);
+  ses.addEventListener('select',()=>{ if(!AR.overlay) AR.saveReq=true; });   // ボタンが出ない端末は画面タップで保存
+  $('arCount').textContent='保存 '+S.depth.length+' 枚'+(AR.overlay?'':'（画面をタップで保存・戻るボタンで終わる）');
+  $('arStat').textContent='距離を見ています…';
+  ses.requestAnimationFrame(onXRFrame);
+}
+function onXRFrame(t,frame){
+  if(!AR.session) return; const ses=frame.session; ses.requestAnimationFrame(onXRFrame);
+  const gl=AR.gl, layer=ses.renderState.baseLayer;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,layer.framebuffer); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
+  const pose=frame.getViewerPose(AR.ref);
+  if(!pose){ $('arInfo').textContent='まわりを読み取っています…スマホをゆっくり左右に動かしてください'; return; }
+  const view=pose.views[0]; let di=null;
+  if(AR.usage==='cpu-optimized'){ try{ di=frame.getDepthInformation(view); }catch(e){ AR.frameErr=e.message; } }
+  else { $('arInfo').textContent='この端末は距離の数値を読めない方式でした（'+AR.usage+'）'; return; }
+  if(!di){ $('arDist').textContent='--'; $('arInfo').textContent='距離がまだ出ません。ゆっくり左右に動かしてください'; return; }
+  AR.frameN++;
+  const c=di.getDepthInMeters(0.5,0.5);
+  $('arDist').textContent=c>0?('真ん中まで '+Math.round(c*1000)+' mm'):'真ん中：測れません';
+  $('arInfo').textContent='距離の細かさ '+di.width+'×'+di.height;
+  if(AR.frameN%3===0) drawPreview(di);
+  if(AR.saveReq){ AR.saveReq=false; try{ saveDepth(view,di,pose,c); }catch(e){ $('arInfo').textContent='保存に失敗：'+(e.message||e); } }
+}
+function viewGrid(di,pw,ph){ // 画面の向きに合わせた距離（m）
+  const m=new Float32Array(pw*ph);
+  for(let y=0;y<ph;y++) for(let x=0;x<pw;x++){ let d=0; try{ d=di.getDepthInMeters((x+.5)/pw,(y+.5)/ph); }catch(_){} m[y*pw+x]=d; }
+  return m;
+}
+function gridToCanvas(m,pw,ph,cv){
+  cv.width=pw; cv.height=ph; const g=cv.getContext('2d'), im=g.createImageData(pw,ph);
+  for(let i=0;i<m.length;i++){ const [r,gg,b]=depthColor(m[i]); im.data[i*4]=r; im.data[i*4+1]=gg; im.data[i*4+2]=b; im.data[i*4+3]=255; }
+  g.putImageData(im,0,0); return cv;
+}
+function drawPreview(di){ const pw=72, ph=Math.round(72*innerHeight/Math.max(1,innerWidth)); gridToCanvas(viewGrid(di,pw,ph),pw,ph,$('arPrev')); }
+function saveDepth(view,di,pose,center){
+  const no=S.depth.length+1, W=di.width, H=di.height;
+  const meta={no,ズーム倍率:'1倍（距離を見るときは倍率・色の設定は使われません）',時刻:new Date().toISOString(),方式:AR.usage,データ形式:AR.format,幅:W,高さ:H,rawValueToMeters:di.rawValueToMeters,
+    真ん中の距離m:center,normDepthBufferFromNormView:Array.from(di.normDepthBufferFromNormView.matrix),
+    スマホの位置:{x:pose.transform.position.x,y:pose.transform.position.y,z:pose.transform.position.z},
+    スマホの向き:{x:pose.transform.orientation.x,y:pose.transform.orientation.y,z:pose.transform.orientation.z,w:pose.transform.orientation.w},
+    画面:{w:innerWidth,h:innerHeight}, 説明:'raw.bin=センサー向きの生値（luminance-alpha=16bit整数, float32=32bit小数）×rawValueToMeters=m。meters.csv=同じ並びのm。color.png=画面の向きに合わせた色分け（赤0.3m→青3m、黒=測れない）'};
+  // 生の値（このコマの中でしか読めないので今すぐ写す）
+  const raw=new Uint8Array(di.data.slice(0));
+  const arr=AR.format==='float32'?new Float32Array(raw.buffer):new Uint16Array(raw.buffer);
+  let csv=''; for(let y=0;y<H;y++){ const row=[]; for(let x=0;x<W;x++) row.push((arr[y*W+x]*di.rawValueToMeters).toFixed(3)); csv+=row.join(',')+'\n'; }
+  // 画面の向きの色画像
+  const pw=Math.max(W,H)>0?Math.round(Math.min(W,H)*1.0):90, ph=Math.round(pw*innerHeight/Math.max(1,innerWidth));
+  const grid=viewGrid(di,pw,ph); const ccv=gridToCanvas(grid,pw,ph,document.createElement('canvas'));
+  const rec={meta,raw,csv,color:null,cam:null};
+  ccv.toBlob(b=>{rec.color=b; renderDepth();},'image/png');
+  // カメラ画像（使える端末だけ）
+  try{
+    if(AR.binding&&view.camera){
+      const cw=view.camera.width, ch=view.camera.height, gl=AR.gl, tex=AR.binding.getCameraImage(view.camera);
+      const fb=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      const px=new Uint8Array(cw*ch*4); gl.readPixels(0,0,cw,ch,gl.RGBA,gl.UNSIGNED_BYTE,px);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,AR.session.renderState.baseLayer.framebuffer); gl.deleteFramebuffer(fb);
+      const k=document.createElement('canvas'); k.width=cw; k.height=ch; const kx=k.getContext('2d'), im=kx.createImageData(cw,ch);
+      for(let y=0;y<ch;y++) im.data.set(px.subarray((ch-1-y)*cw*4,(ch-y)*cw*4),y*cw*4);   // 上下をひっくり返す
+      kx.putImageData(im,0,0); meta.カメラ画像=cw+'×'+ch;
+      k.toBlob(b=>{rec.cam=b; renderDepth();},'image/jpeg',0.92);
+    } else meta.カメラ画像='この端末では取れない';
+  }catch(e){ meta.カメラ画像='取れない:'+(e.message||e); }
+  S.depth.push(rec);
+  $('arCount').textContent='保存 '+S.depth.length+' 枚（真ん中 '+(center>0?Math.round(center*1000)+' mm':'測れず')+'）';
+  if(navigator.vibrate) try{navigator.vibrate(60);}catch(_){}
+  setExp(true);
+}
+function onAREnd(){
+  AR.session=null; $('arOverlay').hidden=true;
+  $('arStat').innerHTML='終わりました。保存 '+S.depth.length+' 枚。'+(AR.err?'<br><span class="mut">メモ：'+esc(AR.err)+'</span>':'')+'<br>連射に戻るときは「カメラ開始」を押してください。';
+  renderDepth(); setExp(true); showEnv();
+}
+function renderDepth(){
+  const box=$('depthList'); if(!S.depth.length){ box.innerHTML=''; return; }
+  box.innerHTML='<div class="thumbs">'+S.depth.map(d=>{ const m=d.meta;
+    if(d.color&&!d.colorUrl) d.colorUrl=URL.createObjectURL(d.color); if(d.cam&&!d.camUrl) d.camUrl=URL.createObjectURL(d.cam);
+    return '<figure>'+(d.colorUrl?'<img src="'+d.colorUrl+'" style="image-rendering:pixelated;object-fit:contain;background:#000">':'')+(d.camUrl?'<img src="'+d.camUrl+'" style="object-fit:contain;background:#000">':'')+
+      '<figcaption>距離 '+m.no+'枚目<br>真ん中 '+(m.真ん中の距離m>0?Math.round(m.真ん中の距離m*1000)+' mm':'測れず')+'<br>'+m.幅+'×'+m.高さ+'</figcaption></figure>'; }).join('')+'</div>';
+}
+arCheck();
+
+/* ---------- ピントをずらして連射／ライト点滅で連射 ---------- */
+S.focus=[]; S.torch=[];
+const AW=480;   // 解析用の幅
+const acv=document.createElement('canvas'), actx=acv.getContext('2d',{willReadFrequently:true});
+function checkFT(keepText){
+  const c=S.caps||{};
+  const fOk=c.focusDistance&&c.focusMode&&c.focusMode.includes&&c.focusMode.includes('manual');
+  $('bFocus').disabled=!fOk; if(keepText){ $('bTorch').disabled=!c.torch; return; }
+  $('fStat').innerHTML=fOk?('使えます（ピントの値 '+(+c.focusDistance.min).toFixed(2)+'〜'+(+c.focusDistance.max).toFixed(2)+'）。スマホを止めて押してください。'):'<span class="warn">この端末・ブラウザではピントを動かせません（iPadのSafariは不可）。</span>';
+  $('bTorch').disabled=!c.torch;
+  $('tStat').innerHTML=c.torch?'使えます。スマホを止めて押してください。':'<span class="warn">この端末・ブラウザではライトを操作できません（iPadのSafariは不可）。</span>';
+}
+function waitFrames(n){ let p=Promise.resolve(); for(let i=0;i<n;i++) p=p.then(()=>nextFrame()); return p; }
+async function grab(q){ // 今のコマを写真にし、解析用の白黒も返す
+  const W=v.videoWidth,H=v.videoHeight, c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(v,0,0,W,H);
+  const k=AW/W; acv.width=AW; acv.height=Math.round(H*k); actx.drawImage(c,0,0,acv.width,acv.height);
+  const img=actx.getImageData(0,0,acv.width,acv.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q||0.9));
+  return {blob,g:toGray(img),w:acv.width,h:acv.height};
+}
+function cellSharp(g,w,h,x0,y0,x1,y1){ let s=0,n=0; for(let y=Math.max(2,y0);y<Math.min(h-2,y1);y++){ const r=y*w; for(let x=Math.max(2,x0);x<Math.min(w-2,x1);x++){ const i=r+x; s+=Math.abs(4*g[i]-g[i-1]-g[i+1]-g[i-w]-g[i+w]); n++; } } return n?s/n:0; }
+function ftBusy(on){ for(const id of ['bShoot','bFocus','bTorch','bAR','bCam']) $(id).disabled=on; if(!on){ $('bCam').disabled=false; $('bShoot').disabled=!S.stream; checkFT(true); if(AR.support==='immersive-ar可') $('bAR').disabled=false; } }
+
+$('bFocus').onclick=async()=>{
+  if(!S.stream||S.shooting) return; const c=S.caps, n=+$('fSteps').value; ftBusy(true);
+  const lo=Math.max(0.01,+c.focusDistance.min), hi=Math.max(lo*1.01,+c.focusDistance.max), COLS=6, ROWS=8;
+  // 近い→遠い。間隔は「1÷距離」で等分（近くを細かく）
+  const ds=[]; for(let i=0;i<n;i++){ const a=1/lo, b=1/hi, t=i/(n-1); ds.push(1/(a+(b-a)*t)); }
+  const rec={meta:{no:S.focus.length+1,時刻:new Date().toISOString(),...zwNow(),枚数:n,ピントの範囲:[lo,hi],升目:COLS+'×'+ROWS,説明:'ピントの値はブラウザが返す値（単位はm想定・端末により違う可能性あり）。升目ごとに一番くっきりした段のピントの値をbest_map.pngとfocus.csvに。'},steps:[],csv:'',map:null};
+  try{
+    for(let i=0;i<n;i++){
+      $('fStat').textContent='撮っています… '+(i+1)+'/'+n+'（動かさないで）';
+      await S.track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:ds[i]}]});
+      await sleep(120); await waitFrames(3);
+      const st=S.track.getSettings(); const fr=await grab(0.9);
+      const cells=[]; for(let r=0;r<ROWS;r++) for(let cc=0;cc<COLS;cc++){ cells.push(cellSharp(fr.g,fr.w,fr.h,Math.floor(cc*fr.w/COLS),Math.floor(r*fr.h/ROWS),Math.floor((cc+1)*fr.w/COLS),Math.floor((r+1)*fr.h/ROWS))); }
+      rec.steps.push({i:i+1,req:ds[i],fd:st.focusDistance!=null?+st.focusDistance:ds[i],blob:fr.blob,cells,all:sharpness(fr.g,fr.w,fr.h),g:fr.g,w:fr.w,h:fr.h});
+    }
+  }catch(e){ rec.meta.エラー=(e.name||'')+' '+(e.message||e); }
+  try{ await S.track.applyConstraints({advanced:[{focusMode:'continuous'}]}); }catch(_){}
+  if(!rec.steps.length){ $('fStat').innerHTML='<span class="ng">撮れませんでした：'+esc(rec.meta.エラー||'')+'</span>'; ftBusy(false); return; }
+  // 升目ごとの一番くっきりした段
+  const N=COLS*ROWS, best=[], peak=[];
+  for(let k=0;k<N;k++){ let bi=0,bv=-1,mn=1e9; rec.steps.forEach((st,j)=>{ if(st.cells[k]>bv){bv=st.cells[k];bi=j;} mn=Math.min(mn,st.cells[k]); }); best.push(bi); peak.push(mn>0?bv/mn:0); }
+  rec.meta.升目ごとの一番くっきりした段=best.map(b=>b+1); rec.meta.升目ごとのくっきり度の差=peak.map(x=>+x.toFixed(2));
+  let csv='﻿ズーム倍率 '+(rec.meta.ズーム倍率??'')+'・色温度 '+(rec.meta.色温度K??'')+'\n段,ピント要求,ピント実際,全体の鮮明さ,'+Array.from({length:N},(_,k)=>'升'+(Math.floor(k/COLS)+1)+'-'+(k%COLS+1)).join(',')+'\n';
+  for(const st of rec.steps) csv+=[st.i,st.req.toFixed(4),st.fd.toFixed(4),st.all.toFixed(2),...st.cells.map(x=>x.toFixed(2))].join(',')+'\n';
+  csv+='一番くっきりした段,,,,'+best.map(b=>b+1).join(',')+'\n'+'そのピントの値,,,,'+best.map(b=>rec.steps[b].fd.toFixed(3)).join(',')+'\n'+'差の大きさ(1に近い=判断できない),,,,'+peak.map(x=>x.toFixed(2)).join(',')+'\n';
+  rec.csv=csv;
+  // 地図：真ん中の段の写真の上に、升目ごとの色と数字
+  const mid=rec.steps[Math.floor(rec.steps.length/2)], W=mid.w,H=mid.h, mc=document.createElement('canvas'); mc.width=W; mc.height=H; const mx=mc.getContext('2d');
+  const gi=mx.createImageData(W,H); for(let i=0;i<mid.g.length;i++){ gi.data[i*4]=gi.data[i*4+1]=gi.data[i*4+2]=mid.g[i]; gi.data[i*4+3]=255; } mx.putImageData(gi,0,0);
+  mx.font='bold '+Math.round(W/COLS/4)+'px sans-serif'; mx.textAlign='center'; mx.textBaseline='middle';
+  for(let k=0;k<N;k++){ const r=Math.floor(k/COLS), cc=k%COLS, x0=cc*W/COLS, y0=r*H/ROWS, cw=W/COLS, ch=H/ROWS;
+    const t=rec.steps.length>1?best[k]/(rec.steps.length-1):0, [R_,G_,B_]=depthColor(0.3+t*2.7), weak=peak[k]<1.3;
+    mx.fillStyle=weak?'rgba(0,0,0,.45)':'rgba('+R_+','+G_+','+B_+',.45)'; mx.fillRect(x0,y0,cw,ch); mx.strokeStyle='#fff'; mx.strokeRect(x0,y0,cw,ch);
+    mx.fillStyle='#fff'; mx.fillText(weak?'?':String(best[k]+1),x0+cw/2,y0+ch/2); }
+  rec.map=await new Promise(r=>mc.toBlob(r,'image/png'));
+  for(const st of rec.steps){ delete st.g; }
+  S.focus.push(rec); setExp(true);
+  const u=URL.createObjectURL(rec.map);
+  $('fOut').insertAdjacentHTML('afterbegin','<div class="status"><b>ピント '+rec.meta.no+'回目：'+rec.steps.length+'枚</b>'+(rec.meta.エラー?'<br><span class="ng">'+esc(rec.meta.エラー)+'</span>':'')+
+    '<br><span class="mut">升目の数字＝一番くっきりした段（1＝一番近くにピント、'+rec.steps.length+'＝一番遠く）。赤っぽい＝近い、青っぽい＝遠い。「?」＝差が小さくて判断できない所。</span><br><img src="'+u+'" style="max-width:100%;max-height:60vh;border-radius:6px"></div>');
+  $('fStat').textContent='終わりました。結果は下に出ています。'; ftBusy(false);
+};
+
+$('bTorch').onclick=async()=>{
+  if(!S.stream||S.shooting) return; const n=+$('tPairs').value; ftBusy(true);
+  const rec={meta:{no:S.torch.length+1,時刻:new Date().toISOString(),...zwNow(),回数:n,説明:'on/offを交互に撮影。diff.png＝ライトを点けて明るくなった量（白いほど大きい＝近い可能性）。'},steps:[],csv:'',diff:null};
+  let sumOn=null,sumOff=null,nOn=0,nOff=0,W=0,H=0;
+  try{
+    for(let i=0;i<n*2;i++){
+      const on=i%2===0; $('tStat').textContent='撮っています… '+(i+1)+'/'+(n*2)+'（動かさないで）';
+      await S.track.applyConstraints({advanced:[{torch:on}]}); await sleep(150); await waitFrames(3);
+      const st=S.track.getSettings(); const fr=await grab(0.9); W=fr.w; H=fr.h;
+      if(!sumOn){ sumOn=new Float32Array(W*H); sumOff=new Float32Array(W*H); }
+      const acc=on?sumOn:sumOff; for(let k=0;k<fr.g.length;k++) acc[k]+=fr.g[k]; on?nOn++:nOff++;
+      let m=0; for(let k=0;k<fr.g.length;k++) m+=fr.g[k]; m/=fr.g.length;
+      rec.steps.push({i:i+1,on,torchActual:st.torch,zoom:st.zoom,ct:st.colorTemperature,blob:fr.blob,bright:m,exp:st.exposureTime!=null?st.exposureTime/10000:null,iso:st.iso});
+    }
+  }catch(e){ rec.meta.エラー=(e.name||'')+' '+(e.message||e); }
+  try{ await S.track.applyConstraints({advanced:[{torch:false}]}); }catch(_){}
+  if(!nOn||!nOff){ $('tStat').innerHTML='<span class="ng">撮れませんでした：'+esc(rec.meta.エラー||'')+'</span>'; ftBusy(false); return; }
+  // 差の画像
+  const dc=document.createElement('canvas'); dc.width=W; dc.height=H; const dx=dc.getContext('2d'), im=dx.createImageData(W,H);
+  const df=new Float32Array(W*H); let mxv=1; for(let k=0;k<df.length;k++){ df[k]=Math.max(0,sumOn[k]/nOn-sumOff[k]/nOff); }
+  const sorted=Array.from(df).sort((a,b)=>a-b); mxv=Math.max(1,sorted[Math.floor(sorted.length*0.98)]);
+  for(let k=0;k<df.length;k++){ const t=Math.min(1,df[k]/mxv), v8=t*255|0; im.data[k*4]=v8; im.data[k*4+1]=v8; im.data[k*4+2]=v8; im.data[k*4+3]=255; }
+  dx.putImageData(im,0,0); rec.diff=await new Promise(r=>dc.toBlob(r,'image/png'));
+  const bOn=rec.steps.filter(s=>s.on).map(s=>s.bright), bOff=rec.steps.filter(s=>!s.on).map(s=>s.bright), avg=a=>a.reduce((p,c)=>p+c,0)/a.length;
+  rec.meta.明るさ_点けた=+avg(bOn).toFixed(1); rec.meta.明るさ_消した=+avg(bOff).toFixed(1); rec.meta.差の上位2パーセント=+mxv.toFixed(1);
+  rec.csv='﻿#,ライト,ライト実際,明るさ,シャッター秒,ISO,ズーム倍率,色温度K\n'+rec.steps.map(s=>[s.i,s.on?'点':'消',s.torchActual,s.bright.toFixed(1),s.exp!=null?s.exp.toFixed(5):'',s.iso??'',s.zoom??'',s.ct??''].join(',')).join('\n')+'\n';
+  S.torch.push(rec); setExp(true);
+  const u=URL.createObjectURL(rec.diff), u2=URL.createObjectURL(rec.steps[0].blob);
+  const autoExp=rec.steps.some(s=>s.exp!=null)&&new Set(rec.steps.map(s=>s.exp)).size>1;
+  $('tOut').insertAdjacentHTML('afterbegin','<div class="status"><b>ライト '+rec.meta.no+'回目：'+rec.steps.length+'枚</b>（明るさ 点けた '+rec.meta.明るさ_点けた+'／消した '+rec.meta.明るさ_消した+'）'+
+    (rec.meta.エラー?'<br><span class="ng">'+esc(rec.meta.エラー)+'</span>':'')+(autoExp?'<br><span class="warn">ライトに合わせてカメラが明るさを自動で変えています。差が小さく出る場合は「1. カメラの準備」でシャッターを固定してから試してください。</span>':'')+
+    '<br><span class="mut">左＝点けた写真、右＝点けて明るくなった量（白いほど大きく変わった＝近い可能性）。</span><div class="row"><img src="'+u2+'" style="width:48%;border-radius:6px"><img src="'+u+'" style="width:48%;border-radius:6px;background:#000"></div></div>');
+  $('tStat').textContent='終わりました。結果は下に出ています。'; ftBusy(false);
+};
+
+/* ---------- カメラアプリの写真のEXIF（露出時間など） ---------- */
+$('exifIn').onchange=async e=>{
+  const out=[];
+  for(const f of e.target.files){ const r={name:f.name,type:f.type,size:f.size};
+    try{ const buf=await f.slice(0,256*1024).arrayBuffer(); Object.assign(r,readExif(new DataView(buf))); }catch(err){ r.note='読めません：'+(err.message||err); }
+    out.push(r); }
+  // 撮影時刻順に並べて間隔を出す
+  const key=x=>(x.dt||'')+'.'+String(x.subsec||'').padEnd(3,'0');
+  out.sort((a,b)=>key(a)<key(b)?-1:1);
+  let prev=null; for(const r of out){ const ms=toMs(r); if(prev!=null&&ms!=null) r.diffMs=ms-prev; if(ms!=null) prev=ms; }
+  S.exif=out; renderExif(); if(S.runs.length) setExp(true);
+};
+function toMs(r){ if(!r.dt) return null; const m=r.dt.match(/(\d+):(\d+):(\d+) (\d+):(\d+):(\d+)/); if(!m) return null;
+  return new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime()+(r.subsec?Math.round(parseFloat('0.'+r.subsec)*1000):0); }
+function renderExif(){
+  const x=S.exif; if(!x.length){$('exifOut').innerHTML='';return;}
+  const ex=x.filter(r=>r.exposure);
+  let html='<p>'+x.length+'枚選択。露出時間が読めたのは '+ex.length+'枚。'+(ex.length?'<b>シャッター速度：'+[...new Set(ex.map(r=>r.shutterText))].join('、')+'</b>':'<span class="warn">露出時間が読めませんでした（写真の情報が消されているか、HEIC形式の可能性）</span>')+'</p>';
+  html+='<div class="tbl"><table><thead><tr><th class="l">ファイル</th><th>シャッター速度</th><th>露出s</th><th>F値</th><th>ISO</th><th class="l">撮影時刻</th><th>前との差ms</th><th>幅×高</th><th class="l">メモ</th></tr></thead><tbody>'+
+    x.map(r=>'<tr><td class="l">'+esc(r.name)+'</td><td>'+esc(r.shutterText||'')+'</td><td>'+(r.exposure!=null?r.exposure.toPrecision(3):'')+'</td><td>'+esc(r.fnum??'')+'</td><td>'+esc(r.iso??'')+'</td><td class="l">'+esc((r.dt||'')+(r.subsec?'.'+r.subsec:''))+'</td><td>'+f0(r.diffMs)+'</td><td>'+(r.w?r.w+'×'+r.h:'')+'</td><td class="l">'+esc(r.note||'')+'</td></tr>').join('')+'</tbody></table></div>';
+  html+='<p class="mut">目安：横に動きながら撮るなら、1/250秒より速い（分母が大きい）ほどブレにくいです。1/60秒より遅いと流れやすくなります。</p>';
+  $('exifOut').innerHTML=html;
+}
+function readExif(dv){
+  if(dv.getUint16(0)!==0xFFD8) throw new Error('JPEGではありません（'+(dv.byteLength>12&&dv.getUint32(4)===0x66747970?'HEIC形式':'形式不明')+'）');
+  let p=2;
+  while(p+4<dv.byteLength){
+    const mk=dv.getUint16(p), len=dv.getUint16(p+2);
+    if(mk===0xFFE1&&dv.getUint32(p+4)===0x45786966) return parseTiff(dv,p+10);
+    if((mk&0xFF00)!==0xFF00||mk===0xFFDA) break; p+=2+len;
+  }
+  throw new Error('写真の情報（EXIF）がありません');
+}
+function parseTiff(dv,t){
+  const le=dv.getUint16(t)===0x4949, u16=o=>dv.getUint16(t+o,le), u32=o=>dv.getUint32(t+o,le), s32=o=>dv.getInt32(t+o,le);
+  const str=(o,n)=>{let s='';for(let i=0;i<n;i++){const c=dv.getUint8(t+o+i);if(!c)break;s+=String.fromCharCode(c);}return s;};
+  const readIFD=o=>{const n=u16(o),m={};for(let i=0;i<n;i++){const e=o+2+i*12,tag=u16(e),type=u16(e+2),cnt=u32(e+4),vo=e+8;
+    const off=(type===2&&cnt>4)||type===5||type===10?u32(vo):vo;
+    let val; if(type===2) val=str(type===2&&cnt>4?off:vo,cnt); else if(type===3) val=u16(vo); else if(type===4) val=u32(vo);
+    else if(type===5) val=u32(off)/(u32(off+4)||1); else if(type===10) val=s32(off)/(s32(off+4)||1);
+    m[tag]=val; if(type===5) m[tag+'_r']=[u32(off),u32(off+4)];}
+    return m;};
+  const i0=readIFD(u32(4)), r={model:((i0[0x010F]||'')+' '+(i0[0x0110]||'')).trim()};
+  if(i0[0x8769]){ const ex=readIFD(i0[0x8769]);
+    r.exposure=ex[0x829A]; r.fnum=ex[0x829D]!=null?(+ex[0x829D]).toFixed(1):null; r.iso=ex[0x8827]; r.dt=ex[0x9003]; r.subsec=ex[0x9291]; r.w=ex[0xA002]; r.h=ex[0xA003];
+    if(r.exposure==null&&ex[0x9201]!=null) r.exposure=Math.pow(2,-ex[0x9201]);
+    if(r.exposure) r.shutterText=r.exposure>=0.5?r.exposure.toFixed(1)+'秒':'1/'+Math.round(1/r.exposure)+'秒';
+  } else r.note='露出の情報なし';
+  return r;
+}
+</script>
+</body></html>
