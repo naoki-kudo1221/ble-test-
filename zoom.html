@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>ズームの試し</title>
+<style>
+body{font-family:sans-serif;margin:10px;background:#fff;color:#111;font-size:16px}
+h2{margin:6px 0}
+h3{margin:14px 0 4px;border-top:2px solid #ccc;padding-top:8px}
+button{font-size:17px;padding:9px 13px;margin:3px 4px 3px 0;border-radius:8px;border:1px solid #888;background:#f4f4f4;color:#111}
+button:disabled{opacity:.4}
+button.on{background:#1565c0;color:#fff;border-color:#1565c0}
+.cam{display:block;width:100%;text-align:left}
+.big{font-size:20px;padding:12px 18px;background:#e53935;color:#fff;border-color:#e53935}
+#wrap{position:relative;background:#000}
+video{width:100%;display:block;max-height:58vh;object-fit:contain;background:#000}
+#cross{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;pointer-events:none}
+#cross:before,#cross:after{content:"";position:absolute;background:rgba(255,255,0,.9)}
+#cross:before{left:29px;top:0;width:2px;height:60px}#cross:after{top:29px;left:0;height:2px;width:60px}
+pre{background:#f3f3f3;padding:8px;white-space:pre-wrap;font-size:14px;margin:4px 0}
+.ok{color:#080;font-weight:bold}.ng{color:#c00;font-weight:bold}.mut{color:#555;font-size:14px}
+input[type=range]{width:100%;height:36px}
+#zoomBox{background:#eef4ff;padding:8px;border-radius:8px;margin:6px 0}
+#zv{font-size:22px;font-weight:bold}
+.shot{display:flex;gap:8px;align-items:center;border-bottom:1px solid #ddd;padding:6px 0}
+.shot img{width:110px;height:auto;border:1px solid #999}
+.shot .t{flex:1;font-size:14px}
+#mcWrap{position:relative;touch-action:none;background:#222}
+#mc{width:100%;display:block}
+#loupe{position:absolute;right:6px;top:6px;width:160px;height:160px;border:3px solid #fff;border-radius:50%;display:none;pointer-events:none;background:#000}
+table{border-collapse:collapse;font-size:15px}td,th{border:1px solid #bbb;padding:3px 8px;text-align:right}
+</style></head><body>
+<h2>ズームの試し（径の判定用）</h2>
+<p class="mut">版：2026-11-30 第1版。カメラを選ぶ → ズームを動かす → 写真を撮る → 写真の上でマーカー2つをタップすると、筋が何ピクセルで写るかが出ます。</p>
+
+<h3>① カメラを選ぶ</h3>
+<p>写真の細かさ：
+<select id="res" style="font-size:17px">
+<option value="3840x2160">いちばん細かく（4K をお願い）</option>
+<option value="1920x1080" selected>普通（1920×1080）</option>
+<option value="1280x720">粗い（1280×720）</option>
+</select></p>
+<button id="scan">カメラの一覧を出す</button>
+<div id="list"></div>
+
+<div id="wrap"><video id="v" autoplay playsinline muted></video><div id="cross"></div></div>
+<pre id="info">まだカメラを選んでいません</pre>
+
+<h3>② ズーム</h3>
+<div id="zoomBox">
+  <div>今のズーム：<span id="zv">-</span></div>
+  <div id="zoomRange" class="mut">カメラを選ぶと、ズームの範囲が出ます。</div>
+  <input type="range" id="zs" min="1" max="1" step="0.1" value="1" disabled>
+  <div id="zbtn"></div>
+</div>
+<p class="mut">黄色の十字が画面の真ん中です。ズームは真ん中に向かって寄ります。狙う筋とマーカー2つを十字の近くに入れてください。</p>
+
+<h3>③ 写真を撮る</h3>
+<button id="snap" class="big" disabled>写真を撮る（画面のコマ）</button>
+<button id="snapHQ" disabled hidden>高画質写真（写真モード）</button>
+<div class="mut">「画面のコマ」は今の動画の1コマです（アプリと同じ細かさ）。「高画質写真」はAndroidのChromeだけで出ます（カメラ本来の細かさで撮れることがあります）。</div>
+<div id="shots"></div>
+
+<h3>④ 細かさを測る（撮った写真をタップして選ぶ）</h3>
+<div id="mNote" class="mut">上の一覧の「測る」を押すと、ここに写真が出ます。</div>
+<div id="mTools" hidden>
+  <div>
+    <button id="mMark" class="on">マーカー2つ</button>
+    <button id="mBar">筋の両端（太さ）</button>
+    <button id="mReset">点を消す</button>
+  </div>
+  <div class="mut">マーカーの間：<input id="mDist" type="number" value="200" style="width:70px;font-size:16px"> mm（今のスケールは200mmおき）。点は指でずらせます。指を置くと右上に拡大鏡が出ます。</div>
+  <div id="mcWrap"><canvas id="mc"></canvas><canvas id="loupe" width="160" height="160"></canvas></div>
+  <pre id="mOut"></pre>
+</div>
+
+<h3>⑤ 保存</h3>
+<button id="bSaveAll" disabled>写真と記録を全部保存</button>
+<button id="bShare" disabled hidden>共有で送る</button>
+<div id="expStat" class="mut"></div>
+
+<h3>記録</h3>
+<pre id="log"></pre>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const log=t=>{$('log').textContent=new Date().toLocaleTimeString()+' '+t+"\n"+$('log').textContent};
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())};
+let stream=null,track=null,curLabel='',shots=[],camList=[];
+const DIAS=[['D10',10],['D13',13],['D16',16],['D19',19],['D22',22]];
+
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  log('このブラウザはカメラの機能が使えません（https のページで開いているか確認）');
+}
+try{const sc=navigator.mediaDevices.getSupportedConstraints();log('ブラウザがズーム指定を知っているか: '+(sc.zoom?'はい':'いいえ'));}catch(e){}
+
+async function scan(){
+  $('list').innerHTML='';
+  try{ // 一度許可を取らないとカメラ名が出ない
+    const t=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    t.getTracks().forEach(x=>x.stop());
+  }catch(e){log('許可で失敗: '+e.name+' '+e.message)}
+  try{
+    camList=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    if(!camList.length){$('list').textContent='カメラが1台も見つかりません';return}
+    camList.forEach((d,i)=>{
+      const b=document.createElement('button');b.className='cam';
+      b.textContent=(i+1)+'. '+(d.label||'(名前なし)')+lensHint(d.label);
+      b.onclick=()=>start(d.deviceId,d.label||('カメラ'+(i+1)));
+      $('list').appendChild(b);
+    });
+    log('カメラ '+camList.length+' 台: '+camList.map(d=>d.label).join(' / '));
+  }catch(e){log('一覧で失敗: '+e.name+' '+e.message)}
+}
+function lensHint(l){
+  l=(l||'').toLowerCase();
+  if(/tele|望遠/.test(l))return '　← 望遠らしい';
+  if(/ultra|超広角/.test(l))return '　← 超広角らしい';
+  if(/triple|dual|トリプル|デュアル/.test(l))return '　← 複数レンズを自動で切り替える型らしい';
+  if(/front|前面|user/.test(l))return '　（前のカメラ）';
+  return '';
+}
+async function start(id,label){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  curLabel=label;
+  const [w,h]=$('res').value.split('x').map(Number);
+  const v={deviceId:{exact:id},width:{ideal:w},height:{ideal:h}};
+  try{ stream=await navigator.mediaDevices.getUserMedia({video:v}); }
+  catch(e){ $('info').innerHTML='<span class="ng">映せませんでした: '+esc(e.name+' '+e.message)+'</span>'; log('失敗: '+label+' '+e.name);return; }
+  track=stream.getVideoTracks()[0];
+  $('v').srcObject=stream;
+  $('snap').disabled=false;
+  $('snapHQ').hidden=(typeof window.ImageCapture!=='function'); $('snapHQ').disabled=false;
+  setupZoom();
+  setTimeout(updateInfo,600);
+  log('開始: '+label);
+}
+function caps(){try{return track.getCapabilities?track.getCapabilities():{}}catch(e){return {}}}
+function sets(){try{return track.getSettings()}catch(e){return {}}}
+function setupZoom(){
+  const c=caps(),z=c.zoom;
+  $('zbtn').innerHTML='';
+  if(!z||!(z.max>z.min)){
+    $('zs').disabled=true;
+    $('zoomRange').innerHTML='<span class="ng">このカメラはブラウザからズームを動かせません</span>（'+(z?'範囲 '+z.min+'〜'+z.max:'ズームの項目なし')+'）';
+    $('zv').textContent='-';
+    return;
+  }
+  $('zoomRange').innerHTML='<span class="ok">ズームを動かせます</span>：'+z.min+' 〜 '+z.max+' 倍（刻み '+(z.step||'?')+'）';
+  const s=$('zs');s.min=z.min;s.max=z.max;s.step=z.step||0.1;s.disabled=false;
+  const cur=sets().zoom;s.value=cur!=null?cur:z.min;
+  const presets=[z.min,1,1.5,2,3,4,5,8,10].filter((x,i,a)=>x>=z.min&&x<=z.max&&a.indexOf(x)===i).sort((a,b)=>a-b);
+  presets.forEach(p=>{const b=document.createElement('button');b.textContent=(+p).toFixed(1)+'倍';b.onclick=()=>setZoom(p);$('zbtn').appendChild(b)});
+  showZ();
+}
+let zBusy=false,zWant=null;
+async function setZoom(val){
+  zWant=+val; if(zBusy)return; zBusy=true;
+  while(zWant!=null){const x=zWant;zWant=null;
+    try{await track.applyConstraints({advanced:[{zoom:x}]});}catch(e){log('ズーム変更に失敗: '+e.message)}}
+  zBusy=false; $('zs').value=sets().zoom??$('zs').value; showZ(); setTimeout(updateInfo,500);
+}
+function showZ(){const z=sets().zoom;$('zv').textContent=z!=null?(+z).toFixed(2)+' 倍':'-'}
+$('zs').addEventListener('input',e=>setZoom(e.target.value));
+
+function updateInfo(){
+  if(!track)return;
+  const s=sets(),c=caps(),v=$('v');
+  let t='<span class="ok">映っています</span>\nカメラ: '+esc(curLabel)+
+   '\n動画の細かさ: '+(v.videoWidth||s.width)+'×'+(v.videoHeight||s.height);
+  if(c.width&&c.height)t+='（このカメラの最大 '+c.width.max+'×'+c.height.max+'）';
+  if(s.zoom!=null)t+='\nズーム: '+(+s.zoom).toFixed(2)+' 倍';
+  if(c.focusDistance)t+='\nピント距離の範囲: '+c.focusDistance.min+'〜'+c.focusDistance.max+' m';
+  t+='\n写真モード（高画質写真）: '+(typeof window.ImageCapture==='function'?'あり':'なし');
+  $('info').innerHTML=t;
+}
+$('v').addEventListener('resize',updateInfo);
+
+function meta(method,w,h){
+  const s=sets();
+  return {no:shots.length+1,time:new Date().toLocaleString(),camera:curLabel,zoom:s.zoom??'',method,w,h,
+    videoW:$('v').videoWidth,videoH:$('v').videoHeight,ua:navigator.userAgent};
+}
+$('snap').onclick=async()=>{
+  const v=$('v');if(!v.videoWidth)return;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+  c.getContext('2d').drawImage(v,0,0);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95));
+  addShot(blob,meta('画面のコマ',c.width,c.height));
+};
+$('snapHQ').onclick=async()=>{
+  $('snapHQ').disabled=true;
+  try{
+    const ic=new ImageCapture(track);
+    const blob=await ic.takePhoto();
+    const bm=await createImageBitmap(blob);
+    addShot(blob,meta('高画質写真',bm.width,bm.height));
+    // takePhoto のあとズームが戻る端末があるので戻し直す
+    setTimeout(()=>{const z=+$('zs').value;if(!$('zs').disabled)setZoom(z);},400);
+  }catch(e){log('高画質写真に失敗: '+e.message)}
+  $('snapHQ').disabled=false;
+};
+function addShot(blob,m){
+  m.url=URL.createObjectURL(blob);m.blob=blob;m.measure=null;shots.push(m);
+  const d=document.createElement('div');d.className='shot';d.id='shot'+m.no;
+  d.innerHTML='<img src="'+m.url+'"><div class="t">'+m.no+'枚目　ズーム '+(m.zoom!==''?(+m.zoom).toFixed(2)+'倍':'不明')+'<br>'+esc(m.method)+' '+m.w+'×'+m.h+'<br>'+esc(m.camera)+'<br><span class="res"></span></div>';
+  const b=document.createElement('button');b.textContent='測る';b.onclick=()=>openMeasure(m);d.appendChild(b);
+  $('shots').prepend(d);
+  $('bSaveAll').disabled=false;$('bShare').hidden=!navigator.canShare;$('bShare').disabled=false;
+  log(m.no+'枚目を撮影 ズーム'+m.zoom+' '+m.w+'×'+m.h+' '+m.method);
+}
+
+// ---- 測る ----
+let M=null,img=null,mode='mark',drag=-1;
+function openMeasure(m){
+  M=m; img=new Image();
+  img.onload=()=>{
+    if(!M.measure)M.measure={mark:[],bar:[]};
+    const c=$('mc');c.width=img.naturalWidth;c.height=img.naturalHeight;
+    $('mTools').hidden=false;$('mNote').textContent=M.no+'枚目を測っています（ズーム '+(M.zoom!==''?(+M.zoom).toFixed(2):'不明')+'倍）';
+    draw();calc();$('mTools').scrollIntoView({behavior:'smooth'});
+  };
+  img.src=m.url;
+}
+function setMode(x){mode=x;$('mMark').classList.toggle('on',x==='mark');$('mBar').classList.toggle('on',x==='bar')}
+$('mMark').onclick=()=>setMode('mark');$('mBar').onclick=()=>setMode('bar');
+$('mReset').onclick=()=>{if(M){M.measure={mark:[],bar:[]};draw();calc()}};
+$('mDist').oninput=()=>calc();
+function toImg(e){const c=$('mc'),r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height,k:c.width/r.width}}
+const mc=$('mc');
+mc.addEventListener('pointerdown',e=>{
+  if(!M)return;e.preventDefault();const p=toImg(e);const pts=M.measure[mode];
+  // 近くの点があればつかむ
+  // 2点そろうまでは必ず新しい点。そろったら近い点（指で14px以内）をつかむ
+  let best=-1;
+  if(pts.length>=2){let bd=14*p.k;pts.forEach((q,i)=>{const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=i}});}
+  if(best<0){ if(pts.length>=2)pts.shift(); pts.push({x:p.x,y:p.y}); best=pts.length-1; }
+  drag=best;mc.setPointerCapture(e.pointerId);draw();loupe(p);calc();
+});
+mc.addEventListener('pointermove',e=>{if(drag<0||!M)return;const p=toImg(e);const q=M.measure[mode][drag];q.x=p.x;q.y=p.y;draw();loupe(p);calc()});
+const up=()=>{drag=-1;$('loupe').style.display='none'};
+mc.addEventListener('pointerup',up);mc.addEventListener('pointercancel',up);
+function draw(){
+  const c=$('mc'),g=c.getContext('2d');g.drawImage(img,0,0);
+  const lw=Math.max(2,c.width/500);
+  [['mark','#ffeb3b'],['bar','#00e5ff']].forEach(([k,col])=>{
+    const pts=M.measure[k];g.strokeStyle=col;g.fillStyle=col;g.lineWidth=lw;
+    pts.forEach(p=>{g.beginPath();g.arc(p.x,p.y,lw*4,0,7);g.stroke();g.beginPath();g.moveTo(p.x-lw*8,p.y);g.lineTo(p.x+lw*8,p.y);g.moveTo(p.x,p.y-lw*8);g.lineTo(p.x,p.y+lw*8);g.stroke()});
+    if(pts.length===2){g.beginPath();g.moveTo(pts[0].x,pts[0].y);g.lineTo(pts[1].x,pts[1].y);g.stroke()}
+  });
+}
+function loupe(p){
+  const L=$('loupe'),g=L.getContext('2d');L.style.display='block';
+  const s=40; // 元画像で40px四方を160pxに（4倍）
+  g.imageSmoothingEnabled=false;g.clearRect(0,0,160,160);
+  g.drawImage($('mc'),p.x-s/2,p.y-s/2,s,s,0,0,160,160);
+  g.strokeStyle='#f00';g.lineWidth=1;g.beginPath();g.moveTo(80,60);g.lineTo(80,100);g.moveTo(60,80);g.lineTo(100,80);g.stroke();
+}
+function calc(){
+  if(!M)return;const mk=M.measure.mark,br=M.measure.bar,dist=+$('mDist').value||200;
+  let t='';
+  if(mk.length<2){t='マーカー2つの真ん中をタップしてください（'+mk.length+'/2）';}
+  else{
+    const px=Math.hypot(mk[1].x-mk[0].x,mk[1].y-mk[0].y),ppm=px/dist;
+    M.measure.ppm=ppm;
+    t+='マーカーの間 '+px.toFixed(0)+' ピクセル ＝ '+dist+' mm\n1mm あたり '+ppm.toFixed(2)+' ピクセル（1ピクセル＝'+(1/ppm).toFixed(2)+' mm）\n';
+    t+='\n筋の太さが写る幅（ふし無しの目安）:\n'+DIAS.map(([n,d])=>'  '+n+'： '+(d*ppm).toFixed(1)+' ピクセル').join('\n');
+    t+='\n径が1段違う（3mm）差： '+(3*ppm).toFixed(1)+' ピクセル';
+    t+='\n→ '+(3*ppm>=6?'差が6ピクセル以上。見分けやすい細かさです':3*ppm>=3?'差が3〜6ピクセル。ぎりぎり。ブレやピンぼけで崩れやすい':'差が3ピクセル未満。この細かさでは見分けにくい');
+    const W=M.w/ppm;t+='\n写っている横幅（スケールの面で）： 約 '+(W/10).toFixed(0)+' cm';
+    if(br.length===2){const bp=Math.hypot(br[1].x-br[0].x,br[1].y-br[0].y);M.measure.barMm=bp/ppm;
+      t+='\n\n筋の両端： '+bp.toFixed(1)+' ピクセル ＝ 約 '+(bp/ppm).toFixed(1)+' mm（ふしを含む外側の太さ）';}
+  }
+  if(br.length<2)t+='\n\n（「筋の両端」を選んで、筋の左右のふちをタップすると太さも出ます）';
+  $('mOut').textContent=t;
+  const r=document.querySelector('#shot'+M.no+' .res');
+  if(r&&M.measure.ppm)r.textContent='1mm='+M.measure.ppm.toFixed(2)+'px'+(M.measure.barMm?'／筋 約'+M.measure.barMm.toFixed(1)+'mm':'');
+}
+
+// ---- 保存 ----
+function csv(){
+  const h=['番号','時刻','カメラ','ズーム倍率','撮り方','写真の幅','写真の高さ','動画の幅','動画の高さ','1mmあたりピクセル','D13の幅ピクセル','径1段の差ピクセル','筋の太さmm','写った横幅cm','ファイル'];
+  return '﻿'+h.join(',')+'\n'+shots.map(m=>{const p=m.measure&&m.measure.ppm;return [m.no,'"'+m.time+'"','"'+m.camera.replace(/"/g,'""')+'"',m.zoom,m.method,m.w,m.h,m.videoW,m.videoH,p?p.toFixed(3):'',p?(13*p).toFixed(1):'',p?(3*p).toFixed(1):'',m.measure&&m.measure.barMm?m.measure.barMm.toFixed(1):'',p?(m.w/p/10).toFixed(0):'',fname(m)].join(',')}).join('\n')+'\n';
+}
+function fname(m){return 'zoom_'+String(m.no).padStart(2,'0')+'_x'+(m.zoom!==''?(+m.zoom).toFixed(1):'NA')+(m.method==='高画質写真'?'_HQ':'')+'.jpg'}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+// zip（無圧縮）を自前で作る
+function crc32(u){let c,t=crc32.t||(crc32.t=Array.from({length:256},(_,n)=>{c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;return c>>>0}));let r=0xFFFFFFFF;for(let i=0;i<u.length;i++)r=t[(r^u[i])&255]^(r>>>8);return (r^0xFFFFFFFF)>>>0}
+async function makeZip(files){
+  const enc=new TextEncoder(),parts=[],cd=[];let off=0;
+  for(const f of files){
+    const data=new Uint8Array(await f.blob.arrayBuffer()),nm=enc.encode(f.name),crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,data.length,true);lh.setUint32(22,data.length,true);lh.setUint16(26,nm.length,true);
+    parts.push(lh,nm,data);
+    const ch=new DataView(new ArrayBuffer(46));ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);
+    ch.setUint32(16,crc,true);ch.setUint32(20,data.length,true);ch.setUint32(24,data.length,true);ch.setUint16(28,nm.length,true);ch.setUint32(42,off,true);
+    cd.push(ch,nm);off+=30+nm.length+data.length;
+  }
+  const cdSize=cd.reduce((s,x)=>s+(x.byteLength),0);
+  const end=new DataView(new ArrayBuffer(22));end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,off,true);
+  return new Blob([...parts,...cd,end],{type:'application/zip'});
+}
+async function allFiles(){
+  const f=shots.map(m=>({name:fname(m),blob:m.blob}));
+  f.push({name:'zoom_記録.csv',blob:new Blob([csv()],{type:'text/csv'})});
+  // 測った点のついた写真も入れる
+  for(const m of shots){ if(m.measure&&m.measure.ppm){ const c=await markedImage(m); if(c)f.push({name:fname(m).replace('.jpg','_測った点.jpg'),blob:c}); } }
+  return f;
+}
+async function markedImage(m){
+  const keep=M,keepImg=img;M=m;img=new Image();img.src=m.url;await img.decode();
+  const c=$('mc');c.width=img.naturalWidth;c.height=img.naturalHeight;draw();
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.9));
+  M=keep;img=keepImg;if(M&&img){c.width=img.naturalWidth;c.height=img.naturalHeight;draw();}
+  return b;
+}
+$('bSaveAll').onclick=async()=>{
+  try{const z=await makeZip(await allFiles());download(z,'zoom_test_'+stamp()+'.zip');
+    $('expStat').textContent='zip（'+(z.size/1048576).toFixed(1)+' MB）を保存しました。iPadは「ファイル」→「ダウンロード」、Galaxyは「マイファイル」→「ダウンロード」に入ります。';}
+  catch(e){$('expStat').innerHTML='<span class="ng">保存に失敗：'+esc(e.message||e)+'</span>'}
+};
+$('bShare').onclick=async()=>{
+  try{const z=await makeZip(await allFiles());const f=new File([z],'zoom_test_'+stamp()+'.zip',{type:'application/zip'});
+    if(!navigator.canShare({files:[f]}))throw new Error('この端末はzipを共有で送れません');
+    await navigator.share({files:[f]});$('expStat').textContent='共有しました。';}
+  catch(e){if(e.name!=='AbortError')$('expStat').innerHTML='<span class="ng">共有できません：'+esc(e.message||e)+'</span>'}
+};
+$('scan').onclick=scan;
+</script>
+</body></html>
