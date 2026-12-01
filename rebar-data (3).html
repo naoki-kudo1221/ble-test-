@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="app-version" content="2026-12-02 07:40">
+<title>鉄筋の写真と色を集める</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:sans-serif;margin:0;padding:10px;background:#fff;color:#111;font-size:16px;-webkit-text-size-adjust:100%}
+h2{margin:4px 0 2px;font-size:21px}
+h3{margin:14px 0 6px;border-top:2px solid #ccc;padding-top:8px;font-size:18px}
+.mut{color:#555;font-size:14px}
+.ok{color:#080;font-weight:bold}.ng{color:#c00;font-weight:bold}
+button,select,input[type=text]{font-size:17px;border-radius:8px}
+button{padding:10px 14px;margin:3px 4px 3px 0;border:1px solid #888;background:#f4f4f4;color:#111;touch-action:manipulation}
+button:disabled{opacity:.4}
+button.on{background:#1565c0;color:#fff;border-color:#1565c0}
+select,input[type=text]{padding:8px;border:1px solid #888;background:#fff;color:#111}
+.big{font-size:20px;padding:14px 20px;background:#e53935;color:#fff;border-color:#e53935}
+.go{background:#2e7d32;color:#fff;border-color:#2e7d32}
+.grid{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center}
+.grid label{font-weight:bold}
+#main{display:block}
+#photoWrap{position:relative;background:#222;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#pc{display:block;width:auto;height:auto;max-width:100%;max-height:62vh;margin:0 auto;touch-action:none}
+#zoomBar{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:4px 0}
+#zoomBar button{padding:8px 14px}
+#zv{font-weight:bold;min-width:70px}
+#noPhoto{color:#ccc;padding:40px 10px;text-align:center}
+.colors{display:flex;flex-wrap:wrap;gap:6px}
+.cbtn{min-width:96px;font-weight:bold;font-size:18px;padding:12px 10px;border:3px solid #555}
+.cbtn.sel{outline:4px solid #1565c0;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+#bn{font-size:24px;font-weight:bold;min-width:46px;text-align:center}
+.marks{margin:6px 0;padding:0;list-style:none}
+.marks li{display:flex;align-items:center;gap:8px;border-bottom:1px solid #ddd;padding:5px 0;font-size:15px}
+.marks canvas{width:56px;height:56px;border:1px solid #999;flex:none}
+.marks .t{flex:1}
+.sw{display:inline-block;width:18px;height:18px;border:1px solid #333;vertical-align:middle;border-radius:3px}
+#loupeBox{display:none;align-items:center;gap:10px;background:#fffbe6;border:1px solid #e0c060;border-radius:8px;padding:8px;margin:6px 0}
+#loupe{width:110px;height:110px;border:1px solid #999;flex:none;image-rendering:pixelated}
+.shots{list-style:none;padding:0;margin:0}
+.shots li{display:flex;gap:8px;align-items:center;border-bottom:1px solid #ddd;padding:6px 0}
+.shots img{width:90px;height:auto;border:1px solid #999;flex:none}
+.shots .t{flex:1;font-size:14px}
+#howto{background:#eef6ff;border:1px solid #9bbbe0;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px}
+#howto ol{margin:4px 0 4px 1.2em;padding:0}
+.mode{font-weight:bold}
+.mt{min-width:64px;padding:10px 8px;margin:2px}
+.dbtn{background:#e6e6e6;color:#111;border:3px dashed #666}
+.vh{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#camStat{min-height:1.2em;margin:4px 0;font-weight:bold}
+#live{display:none;position:fixed;inset:0;background:#000;z-index:50;flex-direction:column}
+#live.on{display:flex}
+#lv{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+#liveBar{display:flex;align-items:center;gap:8px;padding:8px;background:#111;color:#fff;flex-wrap:wrap}
+#lInfo{font-size:14px;color:#ccc}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(229,57,53,.8)}100%{box-shadow:0 0 0 14px rgba(229,57,53,0)}}
+.pulse{animation:pl 1.2s infinite}
+#msg{min-height:1.4em;margin:6px 0;font-weight:bold}
+pre{background:#f3f3f3;padding:8px;white-space:pre-wrap;font-size:13px}
+@media (min-width:900px) and (orientation:landscape){
+  #main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(330px,1fr);gap:12px;align-items:start}
+  #main>div:first-child{position:sticky;top:0;z-index:2;background:#fff}
+  #photoWrap{max-height:calc(100vh - 30px)}
+  #pc{max-height:calc(100vh - 90px);width:auto;max-width:100%;margin:0 auto}
+}
+</style></head><body>
+<h2>鉄筋の写真と色を集める</h2>
+<div class="mut">版：<span id="ver">2026-12-02 07:40</span>　鉄筋の写真と、どの筋が何の径かを集めるページです（判定はしません）。</div>
+<div id="howto">
+<b>頼まれた人へ（使い方）</b>
+<ol>
+<li>①で<b>部材（FG・W・Sなど）</b>を押し、<b>自分の名前</b>を入れる。番号は書けたらでOK。</li>
+<li>色のマグネットが無ければ、③で<b>「マグネット無し（図面の径）」</b>を選ぶ。</li>
+<li>「📷 写真を撮る」で、鉄筋に<b>40〜50cm</b>まで寄って正面から撮る（1枚に3〜5本入るくらい）。</li>
+<li>写真の上で<b>鉄筋を1本ずつタップ</b>→図面・配筋表で見た<b>径のボタン</b>を押す→「この写真を記録」。</li>
+<li>終わったら一番下の<b>「✉ メールで送る」</b>→出てきたボタンを順に押して、メールで頼んだ人に送る。</li>
+</ol>
+<div class="mut">径が分からない筋はタップしなくて大丈夫です。分かる筋だけ入れてください。</div>
+</div>
+
+
+<h3>① 最初に入れておく（変わった時だけ直す）</h3>
+<div class="grid">
+  <label>部材</label><div class="row" id="mtypes" style="margin:0"></div>
+  <label for="sMem">番号（任意）</label><input type="text" id="sMem" placeholder="書けたら（例 FG1、2G3）">
+  <label for="sWho">撮った人</label><input type="text" id="sWho" placeholder="名前かイニシャル">
+  <label for="sLight">明るさ</label><select id="sLight"><option>日なた</option><option selected>日陰</option><option>曇り</option><option>照明（夜・屋内）</option><option>逆光</option></select>
+  <label for="sKind">筋の種類</label><select id="sKind"><option selected>あばら筋</option><option>腹筋</option><option>主筋</option><option>スラブ筋</option><option>壁筋</option><option>その他</option></select>
+  <label for="sDist">距離（だいたい）</label><select id="sDist"><option>0.3m</option><option selected>0.4〜0.5m</option><option>0.6m</option><option>0.8m</option><option>1.0m</option><option>1.2〜1.5m</option><option>その他</option></select>
+  <label for="sZoom">ズーム</label><select id="sZoom"><option selected>1倍</option><option>2倍</option><option>3倍</option><option>5倍</option><option>10倍</option></select>
+  <label for="sNote">メモ</label><input type="text" id="sNote" placeholder="任意（例 雨上がり・錆多い）">
+</div>
+
+<h3>② 写真を撮る</h3>
+<input type="file" id="fCam" accept="image/*" capture="environment" class="vh">
+<input type="file" id="fPick" accept="image/*" class="vh">
+<button id="bCam" class="big">📷 写真を撮る</button>
+<button id="bPick">写真を選ぶ（撮ってある物）</button>
+<button id="bLive">📹 ページの中で撮る</button>
+<div class="mut">「写真を撮る」は端末のカメラ画面が開きます。撮ったら「写真を使用」（Galaxyは「OK」✓）を押してください。<br>撮っても写真が出ない時は「📹 ページの中で撮る」を使ってください（このページの中でカメラを映して撮ります）。</div>
+<div id="camStat"></div>
+<div id="live"><video id="lv" autoplay playsinline muted></video>
+<div id="liveBar"><button id="lShot" class="big">● 撮る</button><button id="lClose">やめる</button><span id="lInfo"></span></div></div>
+
+<div id="main">
+  <div>
+    <div id="photoWrap"><canvas id="pc" hidden></canvas><div id="noPhoto">まだ写真がありません</div></div>
+    <div id="zoomBar"><button id="zIn">＋ 拡大</button><button id="zOut">− 縮小</button><button id="zFit">全体に戻す</button><span id="zv"></span><span class="mut">指2本で広げても拡大、拡大中は指1本でずらせます</span></div>
+    <div id="photoInfo" class="mut"></div>
+  </div>
+  <div>
+    <h3 style="margin-top:6px" id="h3tap">③ マグネットをタップ → 色を押す</h3>
+    <div class="mut" id="tapHelp"></div>
+    <div class="row" style="margin:6px 0"><b>径の決め方：</b>
+<button id="mMag" class="mode on">マグネットあり（色で決める）</button>
+<button id="mDrw" class="mode">マグネット無し（図面の径）</button></div>
+    <div id="loupeBox"><canvas id="loupe" width="110" height="110"></canvas><div id="loupeT" class="mut"></div></div>
+    <div class="colors" id="colors"></div>
+    <div class="row">何番目の筋：<button id="bnM">−</button><span id="bn">1</span><button id="bnP">＋</button>
+      <span style="margin-left:10px">位置：</span><button class="side on" data-v="手前">手前</button><button class="side" data-v="奥">奥</button><button class="side" data-v="不明">不明</button></div>
+    <div class="mut">「何番目」は色ボタンを押すたびに1つ進みます。違う時は＋−で直してから色を押してください。</div>
+    <div id="msg"></div>
+    <ul class="marks" id="marks"></ul>
+    <button id="bUndo" disabled>1つ取り消す</button>
+    <button id="bSave" class="big go" disabled>④ この写真を記録</button>
+    <button id="bDrop" disabled>この写真を使わない</button>
+  </div>
+</div>
+
+<h3>⑤ 記録した写真（端末の中に残ります）</h3>
+<div id="sum" class="mut">0枚</div>
+<ul class="shots" id="shots"></ul>
+
+<h3>⑥ メールで送る・書き出す</h3>
+<button id="bMail" class="big go">✉ メールで送る</button>
+<div class="mut">押すと20MBごとに分けた「1/3を送る」などのボタンが出ます。1つずつ押して、出てきた画面で「メール」（またはGmail）を選び、宛先を入れて送ってください。全部送るまで続けてください。</div>
+<div id="mailParts"></div>
+<div id="mailStat" class="mut"></div>
+<div style="margin-top:10px"><button id="bZip">zipで書き出し（写真＋表）</button>
+<button id="bShare" hidden>共有（zip）</button></div>
+<div id="parts"></div>
+<div id="expStat" class="mut">iPadは「ファイル」→「ダウンロード」に入ります。200MBを超えると分けて出します。</div>
+<div class="mut" style="margin-top:10px">メールが届いたと言われるまで（またはPCに届いたのを確かめるまで）、下の「全部消す」は押さないでください。</div>
+<button id="bClear">全部消す</button>
+
+<h3>記録（困った時に送ってください）</h3>
+<button id="bLog">ログをコピー</button>
+<pre id="log"></pre>
+
+<script>
+'use strict';
+const VER=document.querySelector('meta[name=app-version]').content;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const COLORS=[
+  {name:'緑',en:'green',D:'D10',bg:'#2e9d3a',fg:'#fff'},
+  {name:'青',en:'blue',D:'D13',bg:'#1e63d6',fg:'#fff'},
+  {name:'黄',en:'yellow',D:'D16',bg:'#f2d21b',fg:'#111'},
+  {name:'白',en:'white',D:'D19',bg:'#ffffff',fg:'#111'},
+  {name:'赤',en:'red',D:'D22',bg:'#d42a2a',fg:'#fff'},
+];
+const LOG=[];
+function log(k,o){const s=new Date().toTimeString().slice(0,8)+' '+k+(o?' '+JSON.stringify(o):'');LOG.push(s);if(LOG.length>300)LOG.shift();$('log').textContent=LOG.slice(-40).join('\n');}
+function say(t,cls){$('msg').className=cls||'';$('msg').textContent=t;}
+function pad(n,k=2){return String(n).padStart(k,'0');}
+function stamp(d=new Date()){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds());}
+function f1(x){return (Math.round(x*10)/10).toFixed(1);}
+window.addEventListener('error',e=>log('err',{m:String(e.message)}));
+window.addEventListener('unhandledrejection',e=>log('err',{m:String(e.reason&&e.reason.message||e.reason)}));
+
+// ---------- 設定（部材名など）を覚えておく ----------
+const SET_IDS=['sMem','sWho','sLight','sKind','sDist','sZoom','sNote'];
+let mtype='';
+const MTYPES=[['FG','基礎梁'],['G','大梁'],['B','小梁'],['C','柱'],['W','壁'],['S','スラブ'],['F','基礎'],['他','その他']];
+function getSet(){return {mtype,member:$('sMem').value.trim(),who:$('sWho').value.trim(),light:$('sLight').value,kind:$('sKind').value,dist:$('sDist').value,zoom:$('sZoom').value,note:$('sNote').value.trim()};}
+try{const o=JSON.parse(localStorage.getItem('rebarDataSet')||'{}');for(const id of SET_IDS){if(o[id]!=null)$(id).value=o[id];}}catch(_){}
+for(const [k,nm] of MTYPES){const b=document.createElement('button');b.className='mt';b.dataset.v=k;b.innerHTML='<b>'+k+'</b> <small>'+nm+'</small>';
+  b.onclick=()=>{mtype=(mtype===k?'':k);for(const x of document.querySelectorAll('.mt'))x.classList.toggle('on',x.dataset.v===mtype);try{localStorage.setItem('rebarDataMtype',mtype);}catch(_){}};$('mtypes').appendChild(b);}
+try{mtype=localStorage.getItem('rebarDataMtype')||'';for(const x of document.querySelectorAll('.mt'))x.classList.toggle('on',x.dataset.v===mtype);}catch(_){}
+const memLab=st=>[st.mtype,st.member].filter(Boolean).join(' ');
+for(const id of SET_IDS)$(id).addEventListener('change',()=>{try{const o={};for(const k of SET_IDS)o[k]=$(k).value;localStorage.setItem('rebarDataSet',JSON.stringify(o));}catch(_){}});
+
+// ---------- 端末の中の保存（IndexedDB） ----------
+let db=null;
+function openDB(){return new Promise((ok,ng)=>{const r=indexedDB.open('rebarData',1);r.onupgradeneeded=()=>{r.result.createObjectStore('shots',{keyPath:'id'});};r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error);});}
+function tx(mode,fn){return new Promise((ok,ng)=>{const t=db.transaction('shots',mode),s=t.objectStore('shots');const r=fn(s);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ng(t.error);t.onabort=()=>ng(t.error||new Error('保存が中止されました'));});}
+const dbPut=o=>tx('readwrite',s=>s.put(o));
+const dbDel=id=>tx('readwrite',s=>s.delete(id));
+const dbAll=()=>tx('readonly',s=>s.getAll());
+const dbClear=()=>tx('readwrite',s=>s.clear());
+
+// ---------- EXIF（端末名・焦点距離） ----------
+function exif(buf){ try{ const v=new DataView(buf); if(v.getUint16(0)!==0xFFD8) return null; let p=2;
+  while(p+4<v.byteLength){ const m=v.getUint16(p), L=v.getUint16(p+2); if(m===0xFFE1&&v.getUint32(p+4)===0x45786966){ const t=p+10, le=v.getUint16(t)===0x4949, u16=o=>v.getUint16(t+o,le), u32=o=>v.getUint32(t+o,le), out={};
+      const rd=(ifd)=>{ const n=u16(ifd); for(let i=0;i<n;i++){ const e=ifd+2+i*12, tag=u16(e), typ=u16(e+2), cnt=u32(e+4), vo=e+8;
+          if(tag===0x8769) out._exif=u32(vo); else if(tag===0x0112) out.orient=u16(vo);
+          else if(tag===0xA405) out.f35=u16(vo); else if(tag===0x920A&&typ===5){ const o=u32(vo); out.fmm=u32(o)/u32(o+4); }
+          else if(tag===0x829A&&typ===5){ const o=u32(vo); out.expo=u32(o)/u32(o+4); }
+          else if(tag===0x8827) out.iso=u16(vo);
+          else if((tag===0x0110||tag===0x010F)&&typ===2){ const o=cnt>4?u32(vo):vo; let sx=''; for(let k=0;k<cnt-1&&k<40;k++) sx+=String.fromCharCode(v.getUint8(t+o+k)); out[tag===0x0110?'model':'make']=sx.trim(); } } };
+      rd(u32(4)); if(out._exif) rd(out._exif); delete out._exif; return out; }
+    if(m===0xFFDA) break; p+=2+L; } }catch(_){ } return null; }
+
+// ---------- 今の写真 ----------
+let cur=null;   // {blob,name,W,H,exif,img,url,marks:[],tap:null}
+const pc=$('pc'), pctx=pc.getContext('2d',{willReadFrequently:true});
+const SHOW_MAX=1600;   // 画面・色の読み取り用の大きさ（長い辺）
+let sel={side:'手前',bn:1};
+let mode='magnet';
+const DRAW_D=['D10','D13','D16','D19','D22','D25'];
+const lab=m=>m.method==='図面の径'?'図面 '+m.D:m.color+' '+m.D;
+const isDrw=m=>m.method==='図面の径';
+function setMode(v){mode=v==='drawing'?'drawing':'magnet';$('mMag').classList.toggle('on',mode==='magnet');$('mDrw').classList.toggle('on',mode==='drawing');
+  for(const b of document.querySelectorAll('.cbtn'))b.hidden=(b.dataset.kind!==mode);
+  $('h3tap').textContent=mode==='magnet'?'③ マグネットをタップ → 色を押す':'③ 鉄筋をタップ → 図面の径を押す';
+  $('tapHelp').innerHTML=mode==='magnet'?'写真の上で<b>マグネットの真ん中</b>を指でタップします（黄色の丸が出ます）。次に色のボタンを押すと1つ記録されます。1枚に何個でも入れられます。'
+    :'写真の上で<b>鉄筋そのもの</b>（太さが見える所）を指でタップします（黄色の丸が出ます）。次に<b>図面・配筋表で見た径</b>のボタンを押すと1つ記録されます。<br><b>図面の径として記録</b>され、マグネットの色で決めた物とは分けて残ります。';
+  try{localStorage.setItem('rebarDataMode',mode);}catch(_){}
+}
+
+function draw(){
+  if(!cur) return;
+  const v=cur.v,W=cur.W,H=cur.H;
+  pctx.fillStyle='#222';pctx.fillRect(0,0,pc.width,pc.height);
+  pctx.drawImage(cur.img,v.ox*W,v.oy*H,W/v.s,H/v.s,0,0,pc.width,pc.height);
+  const P=(nx,ny)=>[(nx-v.ox)*v.s*pc.width,(ny-v.oy)*v.s*pc.height];
+  const r=Math.max(10,pc.width*0.018);
+  pctx.lineWidth=Math.max(3,pc.width*0.004);
+  pctx.font='bold '+Math.round(r*1.2)+'px sans-serif';
+  cur.marks.forEach((m,i)=>{const [x,y]=P(m.nx,m.ny),c=COLORS.find(c=>c.name===m.color);
+    pctx.strokeStyle='#000';pctx.beginPath();pctx.arc(x,y,r+2,0,7);pctx.stroke();
+    pctx.strokeStyle=!c?'#bbb':c.bg==='#ffffff'?'#eee':c.bg;if(!c)pctx.setLineDash([8,6]);pctx.beginPath();pctx.arc(x,y,r,0,7);pctx.stroke();
+    pctx.setLineDash([]);pctx.fillStyle='#000';pctx.fillText(String(i+1),x+r+5,y+r*0.4+2);pctx.fillStyle='#fff';pctx.fillText(String(i+1),x+r+3,y+r*0.4);});
+  if(cur.tap){const [x,y]=P(cur.tap.nx,cur.tap.ny);
+    pctx.strokeStyle='#000';pctx.beginPath();pctx.arc(x,y,r+2,0,7);pctx.stroke();
+    pctx.strokeStyle='#ffeb3b';pctx.beginPath();pctx.arc(x,y,r,0,7);pctx.stroke();
+    pctx.beginPath();pctx.moveTo(x-r*1.6,y);pctx.lineTo(x+r*1.6,y);pctx.moveTo(x,y-r*1.6);pctx.lineTo(x,y+r*1.6);pctx.stroke();}
+  $('zv').textContent=v.s>1.01?'拡大 '+v.s.toFixed(1)+'倍':'全体';
+}
+// 拡大・ずらし
+const ZMAX=8;
+function clampV(v){v.s=Math.min(ZMAX,Math.max(1,v.s));v.ox=Math.min(1-1/v.s,Math.max(0,v.ox));v.oy=Math.min(1-1/v.s,Math.max(0,v.oy));}
+function zoomAt(fx,fy,ns){ // fx,fy：画面の上の割合（0〜1）、ns：新しい倍率
+  if(!cur) return;const v=cur.v,ax=v.ox+fx/v.s,ay=v.oy+fy/v.s;
+  v.s=Math.min(ZMAX,Math.max(1,ns));v.ox=ax-fx/v.s;v.oy=ay-fy/v.s;clampV(v);draw();}
+// 色を読む：タップした所の小さな丸の中の中央値（光った点・影に強い）
+let base=null; // 画面用に縮めた写真の画素（印を描く前）
+function cropOrig(cx,cy,half){ // 元の写真から (cx,cy) を中心に一辺 2*half+1 画素を切り抜く
+  const n=2*half+1,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(cur.img,cx-half,cy-half,n,n,0,0,n,n);return {c,d:x.getImageData(0,0,n,n)};}
+function sample(nx,ny){
+  const W=cur.W,H=cur.H,cx=Math.round(nx*W),cy=Math.round(ny*H);
+  const rad=Math.max(5,Math.round(Math.max(W,H)*0.006));
+  const {d}=cropOrig(cx,cy,rad),N=2*rad+1;
+  const R=[],G=[],B=[];let hot=0,n=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    if((x-rad)**2+(y-rad)**2>rad*rad) continue;
+    const i=(y*N+x)*4;if(d.data[i+3]<200) continue;const r=d.data[i],g=d.data[i+1],b=d.data[i+2];R.push(r);G.push(g);B.push(b);n++;if(r>=250&&g>=250&&b>=250)hot++;}
+  if(!n) return {r:0,g:0,b:0,h:0,s:0,v:0,lum:0,hot:0,radOrig:rad};
+  const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1];};
+  const r=med(R),g=med(G),b=med(B);
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),dd=mx-mn;let h=0;
+  if(dd>0){if(mx===r)h=((g-b)/dd)%6;else if(mx===g)h=(b-r)/dd+2;else h=(r-g)/dd+4;h=Math.round((h*60+360)%360);}
+  const s=mx?dd/mx:0,v=mx/255,lum=0.299*r+0.587*g+0.114*b;
+  return {r,g,b,h,s:+s.toFixed(3),v:+v.toFixed(3),lum:Math.round(lum),hot:+(hot/n).toFixed(3),radOrig:rad};
+}
+function guess(c){ // 色の見立て（参考。記録の正解は押した色ボタン）
+  if(c.v<0.18) return '暗くて色が読めない';
+  if(c.s<0.18) return c.v>0.7?'白っぽい':'灰色っぽい（錆・コンクリ・影の恐れ）';
+  if(c.h<15||c.h>=340) return '赤っぽい'; if(c.h<45) return '橙っぽい（錆の色に近い）'; if(c.h<70) return '黄っぽい';
+  if(c.h<170) return '緑っぽい'; if(c.h<260) return '青っぽい'; return '紫っぽい';
+}
+function patchCanvas(nx,ny,size){ // タップした所の切り抜き（元の写真から）
+  const half=Math.max(16,Math.round(Math.max(cur.W,cur.H)*0.03));
+  const {c:src}=cropOrig(Math.round(nx*cur.W),Math.round(ny*cur.H),half);
+  const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+  x.fillStyle='#222';x.fillRect(0,0,size,size);x.drawImage(src,0,0,size,size);
+  const rr=size*Math.max(5,Math.round(Math.max(cur.W,cur.H)*0.006))/(2*half+1);
+  x.strokeStyle='#ffeb3b';x.lineWidth=2;x.beginPath();x.arc(size/2,size/2,rr+1,0,7);x.stroke();return c;
+}
+
+function camSay(t,cls){$('camStat').className=cls||'';$('camStat').textContent=t;}
+async function openImage(blob){ // 写真を開く（だめなら別の方法でもう一度）
+  const url=URL.createObjectURL(blob);
+  try{const img=new Image();img.decoding='async';
+    await new Promise((ok,ng)=>{img.onload=ok;img.onerror=()=>ng(new Error('img'));img.src=url;});
+    if(!img.naturalWidth) throw new Error('size0');
+    return {img,url,W:img.naturalWidth,H:img.naturalHeight,via:'img'};}
+  catch(e1){URL.revokeObjectURL(url);
+    if(!window.createImageBitmap) throw new Error('写真を開けません（形式：'+(blob.type||'不明')+'）');
+    try{const bm=await createImageBitmap(blob,{imageOrientation:'from-image'});return {img:bm,url:null,W:bm.width,H:bm.height,via:'bitmap'};}
+    catch(e2){throw new Error('写真を開けません（形式：'+(blob.type||'不明')+'・'+(e2.message||e2)+'）');}}
+}
+async function loadFile(file,how){
+  try{sessionStorage.removeItem('rebarCamOpen');}catch(_){}
+  if(!file){camSay('写真が届きませんでした。もう一度撮るか、「📹 ページの中で撮る」を使ってください。','ng');log('noFile',{how});return;}
+  camSay(`写真を読み込んでいます…（${f1(file.size/1048576)}MB）`);
+  log('file',{how,name:file.name,type:file.type,MB:+f1(file.size/1048576)});
+  if(cur&&cur.marks.length&&!cur.saved){ say('前の写真は記録しないまま入れ替えました（印 '+cur.marks.length+'個は消えました）','ng'); }
+  else say('');
+  const t0=performance.now();
+  try{
+    const buf=await file.arrayBuffer();
+    const blob=new Blob([buf],{type:file.type||'image/jpeg'});
+    const ex=exif(buf);
+    if(!buf.byteLength) throw new Error('写真の中身が空でした（0バイト）');
+    const op=await openImage(blob),img=op.img,url=op.url,W=op.W,H=op.H,k=Math.min(1,SHOW_MAX/Math.max(W,H));
+    pc.width=Math.round(W*k);pc.height=Math.round(H*k);
+    if(cur&&cur.url) URL.revokeObjectURL(cur.url);
+    if(cur&&cur.img&&cur.img.close) try{cur.img.close();}catch(_){}
+    cur={blob,name:file.name||'photo.jpg',type:blob.type,W,H,exif:ex,img,url,marks:[],tap:null,v:{s:1,ox:0,oy:0},how,taken:localISO(new Date(file.lastModified||Date.now()))};
+    pctx.drawImage(img,0,0,pc.width,pc.height);base=pctx.getImageData(0,0,pc.width,pc.height);
+    let L=0;for(let i=0;i<base.data.length;i+=16)L+=0.299*base.data[i]+0.587*base.data[i+1]+0.114*base.data[i+2];cur.lumAvg=Math.round(L/(base.data.length/16));
+    pc.hidden=false;$('noPhoto').hidden=true;draw();
+    $('photoInfo').textContent=`${W}×${H}画素・${f1(blob.size/1048576)}MB${ex&&ex.model?'・'+ex.model:''}${ex&&ex.f35?'・'+ex.f35+'mm相当':''}・写真全体の明るさ ${cur.lumAvg}`;
+    sel.bn=1;$('bn').textContent='1';
+    btns();$('loupeBox').style.display='none';
+    camSay(`写真が入りました（${W}×${H}画素）`,'ok');
+    log('photo',{how,via:op.via,W,H,MB:+f1(blob.size/1048576),exif:ex,ms:Math.round(performance.now()-t0)});
+    say(mode==='magnet'?'マグネットの真ん中をタップしてください':'鉄筋を1本タップしてください');
+    $('photoWrap').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){say('写真を読めませんでした：'+(e.message||e),'ng');camSay('写真を読めませんでした：'+(e.message||e)+'。「📹 ページの中で撮る」も試してください。','ng');log('photoErr',{m:String(e.message||e)});}
+}
+$('bCam').onclick=()=>{try{sessionStorage.setItem('rebarCamOpen',String(Date.now()));}catch(_){}camSay('カメラ画面を開きます…');$('fCam').value='';$('fCam').click();};
+// ページの中で撮る（端末のカメラ画面へ行かない）
+let lstream=null;
+async function liveStop(){if(lstream){lstream.getTracks().forEach(t=>t.stop());lstream=null;}$('live').classList.remove('on');}
+$('bLive').onclick=async()=>{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camSay('この端末ではページの中のカメラが使えません','ng');return;}
+  try{lstream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:4096},height:{ideal:3072}}});
+    const v=$('lv');v.srcObject=lstream;$('live').classList.add('on');await v.play().catch(()=>{});
+    const st=lstream.getVideoTracks()[0].getSettings();$('lInfo').textContent=`映像 ${st.width||'?'}×${st.height||'?'}`;log('liveOn',{w:st.width,h:st.height});
+  }catch(e){camSay('カメラを開けません：'+(e.message||e)+'（カメラの使用を「許可」にしてください）','ng');log('liveErr',{m:String(e.message||e)});liveStop();}
+};
+$('lClose').onclick=()=>liveStop();
+$('lShot').onclick=async()=>{
+  if(!lstream) return;const tr=lstream.getVideoTracks()[0];let blob=null,how='inpage';
+  $('lShot').disabled=true;$('lInfo').textContent='撮っています…動かさないで';
+  try{if(window.ImageCapture){try{blob=await new ImageCapture(tr).takePhoto();how='inpageHQ';}catch(_){blob=null;}}
+    if(!blob){const v=$('lv'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+      blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',0.92));}
+    if(!blob) throw new Error('撮れませんでした');
+    await liveStop();
+    const f=new File([blob],'live_'+stamp()+(/png/.test(blob.type)?'.png':'.jpg'),{type:blob.type||'image/jpeg',lastModified:Date.now()});
+    await loadFile(f,how);
+  }catch(e){$('lInfo').textContent='撮れませんでした：'+(e.message||e);log('liveShotErr',{m:String(e.message||e)});}
+  $('lShot').disabled=false;
+};
+$('bPick').onclick=()=>{$('fPick').value='';$('fPick').click();};
+$('fCam').onchange=e=>loadFile(e.target.files&&e.target.files[0],'camera');
+$('fCam').addEventListener('cancel',()=>{camSay('撮るのをやめました');try{sessionStorage.removeItem('rebarCamOpen');}catch(_){}});
+$('fPick').onchange=e=>loadFile(e.target.files&&e.target.files[0],'pick');
+
+function doTap(clientX,clientY){
+  if(!cur) return;
+  const rc=pc.getBoundingClientRect(),fx=(clientX-rc.left)/rc.width,fy=(clientY-rc.top)/rc.height;
+  if(fx<0||fy<0||fx>1||fy>1) return;
+  const nx=cur.v.ox+fx/cur.v.s,ny=cur.v.oy+fy/cur.v.s;
+  cur.tap={nx,ny,c:sample(nx,ny)};draw();
+  const lp=$('loupe').getContext('2d');lp.clearRect(0,0,110,110);lp.drawImage(patchCanvas(nx,ny,110),0,0);
+  const c=cur.tap.c;
+  $('loupeT').innerHTML=`<span class="sw" style="background:rgb(${c.r},${c.g},${c.b})"></span> 読んだ色：${esc(guess(c))}<br>赤${c.r} 緑${c.g} 青${c.b}・明るさ${c.lum}${c.hot>0.2?'<br><span class="ng">白く飛んでいます（光り過ぎ）。白のマグネット以外なら、角度を変えて撮り直しがおすすめ</span>':''}<br>拡大で丸が${mode==='magnet'?'マグネット':'鉄筋'}の上か確かめて、${mode==='magnet'?'色':'径'}を押してください`;
+  $('loupeBox').style.display='flex';
+  say('');btns();
+}
+const ptrs=new Map();let g1=null,pinch=null,wasPinch=false;
+pc.addEventListener('pointerdown',e=>{
+  if(!cur) return;e.preventDefault();try{pc.setPointerCapture(e.pointerId);}catch(_){}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===1){wasPinch=false;g1={x:e.clientX,y:e.clientY,ox:cur.v.ox,oy:cur.v.oy,moved:false};}
+  else if(ptrs.size===2){wasPinch=true;const [a,b]=[...ptrs.values()],rc=pc.getBoundingClientRect();
+    pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,s0:cur.v.s,ax:cur.v.ox+((a.x+b.x)/2-rc.left)/rc.width/cur.v.s,ay:cur.v.oy+((a.y+b.y)/2-rc.top)/rc.height/cur.v.s};}
+});
+pc.addEventListener('pointermove',e=>{
+  if(!cur||!ptrs.has(e.pointerId)) return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const rc=pc.getBoundingClientRect(),v=cur.v;
+  if(ptrs.size>=2&&pinch){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);
+    v.s=Math.min(ZMAX,Math.max(1,pinch.s0*d/pinch.d0));
+    v.ox=pinch.ax-((a.x+b.x)/2-rc.left)/rc.width/v.s;v.oy=pinch.ay-((a.y+b.y)/2-rc.top)/rc.height/v.s;clampV(v);draw();}
+  else if(ptrs.size===1&&g1&&!wasPinch){const dx=e.clientX-g1.x,dy=e.clientY-g1.y;
+    if(Math.hypot(dx,dy)>10) g1.moved=true;
+    if(g1.moved&&v.s>1.01){v.ox=g1.ox-dx/rc.width/v.s;v.oy=g1.oy-dy/rc.height/v.s;clampV(v);draw();}}
+});
+function ptrEnd(e,cancel){
+  if(!ptrs.has(e.pointerId)) return;ptrs.delete(e.pointerId);
+  if(!cancel&&ptrs.size===0&&g1&&!g1.moved&&!wasPinch) doTap(e.clientX,e.clientY);
+  if(ptrs.size<2) pinch=null;
+  if(ptrs.size===0){g1=null;}
+  else if(ptrs.size===1){const [q]=[...ptrs.values()];g1={x:q.x,y:q.y,ox:cur.v.ox,oy:cur.v.oy,moved:true};}
+}
+pc.addEventListener('pointerup',e=>ptrEnd(e,false));
+pc.addEventListener('pointercancel',e=>ptrEnd(e,true));
+pc.addEventListener('wheel',e=>{if(!cur)return;e.preventDefault();const rc=pc.getBoundingClientRect();zoomAt((e.clientX-rc.left)/rc.width,(e.clientY-rc.top)/rc.height,cur.v.s*(e.deltaY<0?1.25:0.8));},{passive:false});
+$('zIn').onclick=()=>zoomAt(0.5,0.5,cur?cur.v.s*1.6:1);
+$('zOut').onclick=()=>zoomAt(0.5,0.5,cur?cur.v.s/1.6:1);
+$('zFit').onclick=()=>{if(!cur)return;cur.v={s:1,ox:0,oy:0};draw();};
+
+function btns(){
+  $('bUndo').disabled=!(cur&&cur.marks.length);
+  $('bSave').disabled=!(cur&&cur.marks.length);
+  $('bDrop').disabled=!cur;
+  for(const b of document.querySelectorAll('.cbtn')) b.disabled=!(cur&&cur.tap);
+}
+const cbox=$('colors');
+function addMark(color,D,method){
+    if(!cur||!cur.tap){say('先に写真の上でタップしてください','ng');return;}
+    const t=cur.tap;
+    const m={nx:+t.nx.toFixed(5),ny:+t.ny.toFixed(5),x:Math.round(t.nx*cur.W),y:Math.round(t.ny*cur.H),method,color,D,bar:sel.bn,side:sel.side,...t.c};
+    m.guess=guess(t.c);
+    m.patch=patchCanvas(t.nx,t.ny,96).toDataURL('image/png');
+    cur.marks.push(m);cur.tap=null;draw();
+    log('mark',{n:cur.marks.length,method,color,D,bar:m.bar,side:m.side,rgb:[m.r,m.g,m.b]});
+    sel.bn++;$('bn').textContent=sel.bn;
+    $('loupeBox').style.display='none';
+    say(`${cur.marks.length}個目：${m.bar}番目の筋・${method==='図面の径'?'図面の径 '+D:color+'（'+D+'）'}・${m.side} を入れました。次の${method==='図面の径'?'鉄筋':'マグネット'}をタップするか「この写真を記録」`,'ok');
+    showMarks();btns();
+}
+for(const c of COLORS){const b=document.createElement('button');b.className='cbtn';b.dataset.kind='magnet';b.style.background=c.bg;b.style.color=c.fg;b.textContent=c.name+' '+c.D;b.disabled=true;
+  b.onclick=()=>addMark(c.name,c.D,'マグネットの色');cbox.appendChild(b);}
+for(const D of DRAW_D){const b=document.createElement('button');b.className='cbtn dbtn';b.dataset.kind='drawing';b.textContent='図面 '+D;b.disabled=true;b.hidden=true;
+  b.onclick=()=>addMark('',D,'図面の径');cbox.appendChild(b);}
+$('mMag').onclick=()=>setMode('magnet');$('mDrw').onclick=()=>setMode('drawing');
+try{setMode(localStorage.getItem('rebarDataMode')||'magnet');}catch(_){setMode('magnet');}
+function showMarks(){
+  const ul=$('marks');ul.innerHTML='';
+  if(!cur) return;
+  cur.marks.forEach((m,i)=>{const li=document.createElement('li');const im=new Image();im.src=m.patch;im.style.cssText='width:56px;height:56px;border:1px solid #999;image-rendering:pixelated';li.appendChild(im);
+    const d=document.createElement('div');d.className='t';
+    d.innerHTML=`<b>${i+1}.</b> ${m.bar}番目・<b>${esc(lab(m))}</b>${isDrw(m)?'（図面の径）':''}・${esc(m.side)}<br><span class="sw" style="background:rgb(${m.r},${m.g},${m.b})"></span> 読んだ色：${esc(m.guess)}（赤${m.r} 緑${m.g} 青${m.b}）`;
+    li.appendChild(d);ul.appendChild(li);});
+}
+$('bnM').onclick=()=>{sel.bn=Math.max(1,sel.bn-1);$('bn').textContent=sel.bn;};
+$('bnP').onclick=()=>{sel.bn++;$('bn').textContent=sel.bn;};
+for(const b of document.querySelectorAll('.side')) b.onclick=()=>{sel.side=b.dataset.v;for(const x of document.querySelectorAll('.side'))x.classList.toggle('on',x===b);};
+$('bUndo').onclick=()=>{if(!cur||!cur.marks.length)return;const m=cur.marks.pop();sel.bn=m.bar;$('bn').textContent=sel.bn;draw();showMarks();btns();say('最後の1つを取り消しました');};
+function clearCur(){if(cur&&cur.url)URL.revokeObjectURL(cur.url);cur=null;pc.hidden=true;$('noPhoto').hidden=false;$('photoInfo').textContent='';$('loupeBox').style.display='none';showMarks();btns();}
+let dropArm=0;
+$('bDrop').onclick=()=>{if(cur&&cur.marks.length&&Date.now()-dropArm>4000){dropArm=Date.now();say('印が入っています。消してよければもう一度「この写真を使わない」を押してください','ng');return;}clearCur();say('この写真は使いませんでした');};
+
+$('bSave').onclick=async()=>{
+  if(!cur||!cur.marks.length) return;
+  const set=getSet();
+  if(!set.mtype){ if(!confirmArm('mem')){say('部材（FG・W・Sなど）が選ばれていません。このまま記録するならもう一度押してください（①で選べます）','ng');return;} }
+  $('bSave').disabled=true;
+  try{
+    const now=new Date();
+    const thumb=(()=>{const c=document.createElement('canvas');const k=240/Math.max(pc.width,pc.height);c.width=Math.round(pc.width*k);c.height=Math.round(pc.height*k);c.getContext('2d').drawImage(pc,0,0,c.width,c.height);return c.toDataURL('image/jpeg',0.7);})();
+    const rec={id:stamp(now)+'_'+Math.random().toString(36).slice(2,6),saved:localISO(now),ver:VER,ua:navigator.userAgent,
+      name:cur.name,type:cur.type,W:cur.W,H:cur.H,size:cur.blob.size,exif:cur.exif,how:cur.how,taken:cur.taken,lumAvg:cur.lumAvg,set,marks:cur.marks,thumb,blob:cur.blob};
+    await dbPut(rec);
+    log('save',{id:rec.id,marks:rec.marks.length,MB:+f1(rec.size/1048576)});
+    clearCur();await refresh();
+    say(`記録しました（印 ${rec.marks.length}個）。次の写真を撮ってください`,'ok');
+  }catch(e){say('記録できませんでした：'+(e.message||e)+'（端末の空きが少ないかもしれません）','ng');log('saveErr',{m:String(e.message||e)});$('bSave').disabled=false;}
+};
+const arms={};function confirmArm(k){const ok=arms[k]&&Date.now()-arms[k]<5000;arms[k]=ok?0:Date.now();return ok;}
+
+// ---------- 記録した一覧 ----------
+async function refresh(){
+  const all=(await dbAll()).sort((a,b)=>a.id<b.id?-1:1);
+  const ul=$('shots');ul.innerHTML='';let mb=0,nm=0;const cnt={};
+  all.forEach((r,i)=>{mb+=r.size/1048576;nm+=r.marks.length;for(const m of r.marks){const k=isDrw(m)?'図面':m.color;cnt[k]=(cnt[k]||0)+1;}
+    const li=document.createElement('li');
+    li.innerHTML=`<img src="${r.thumb}"><div class="t"><b>${i+1}.</b> ${esc(memLab(r.set)||'（部材なし）')}・${esc(r.set.who||'（名前なし）')}・${esc(r.set.kind)}・${esc(r.set.light)}・${esc(r.set.dist)}<br>印 ${r.marks.length}個：${r.marks.map(m=>esc(m.bar+'番'+(isDrw(m)?'図面'+m.D:m.color))).join('、')}<br><span class="mut">${new Date(r.saved).toLocaleString('ja-JP')}・${f1(r.size/1048576)}MB</span></div>`;
+    const b=document.createElement('button');b.textContent='消す';
+    b.onclick=async()=>{if(!confirmArm('del'+r.id)){b.textContent='本当に消す';setTimeout(()=>{b.textContent='消す';},5000);return;}await dbDel(r.id);log('del',{id:r.id});refresh();};
+    li.appendChild(b);ul.appendChild(li);});
+  $('sum').textContent=`${all.length}枚・印 ${nm}個（マグネット：${COLORS.map(c=>c.name+(cnt[c.name]||0)).join(' ')}・図面の径 ${cnt['図面']||0}）・写真 合計 ${f1(mb)}MB`;
+  return all;
+}
+
+// ---------- 書き出し ----------
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date();
+  const dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  for(const f of files){
+    const nm=enc.encode(f.name),crc=f.blob?f.crc:crc32(f.data),sz=f.blob?f.blob.size:f.data.length;
+    const h=new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);
+    h.setUint32(14,crc,true);h.setUint32(18,sz,true);h.setUint32(22,sz,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+    parts.push(h.buffer,nm,f.blob||f.data);
+    const c=new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);
+    c.setUint32(16,crc,true);c.setUint32(20,sz,true);c.setUint32(24,sz,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    cen.push(c.buffer,nm); off+=30+nm.length+sz;
+  }
+  let cl=0;for(const x of cen)cl+=x.byteLength;
+  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,e.buffer],{type:'application/zip'});
+}
+const csvQ=v=>{const s=v==null?'':String(v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+const csv=rows=>'﻿'+rows.map(r=>r.map(csvQ).join(',')).join('\r\n')+'\r\n';
+function safe(s){return String(s||'').replace(/[\\/:*?"<>|\s]/g,'_').slice(0,20);}
+function photoName(r,i){const ext=/png/.test(r.type)?'png':/heic|heif/.test(r.type)?'heic':'jpg';return `photos/${pad(i+1,4)}_${safe([r.set.mtype==='他'?'other':r.set.mtype,r.set.member].filter(Boolean).join('_'))||'nomember'}.${ext}`;}
+function sampleName(i,k,m){const c=COLORS.find(c=>c.name===m.color);return `samples/${pad(i+1,4)}_${k+1}_${m.D}_${isDrw(m)?'drawing':c?c.en:'x'}.png`;}
+function localISO(d){const o=-d.getTimezoneOffset(),sg=o>=0?'+':'-';return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())+sg+pad(Math.floor(Math.abs(o)/60))+':'+pad(Math.abs(o)%60);}
+function dataURLbytes(u){const b=atob(u.split(',')[1]);const a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;}
+async function buildPart(list,startIdx,partNo,partAll,tag){return zipStore(await buildFiles(list,startIdx,partNo,partAll,tag,true));}
+async function buildFiles(list,startIdx,partNo,partAll,tag,withSamples){
+  const enc=new TextEncoder(),files=[];
+  const mrows=[['写真番号','写真ファイル','部材の種類','部材番号','撮った人','径の決め方','筋の種類','明るさ','距離','ズーム','メモ','印番号','何番目の筋','色','径','手前奥','x画素','y画素','x割合','y割合','赤','緑','青','色相','彩度','明度','明るさ','白飛び割合','読み取り半径画素','色の見立て','切り抜き','写真の幅','写真の高さ','端末','焦点35mm相当','記録時刻']];
+  const prows=[['写真番号','写真ファイル','部材の種類','部材番号','撮った人','筋の種類','明るさ','距離','ズーム','メモ','印の数','写真の幅','写真の高さ','MB','写真全体の明るさ','端末','焦点35mm相当','焦点mm','露出秒','ISO','撮り方','撮影時刻','記録時刻','版']];
+  const js=[];
+  for(let j=0;j<list.length;j++){const r=list[j],i=startIdx+j,pn=photoName(r,i),s=r.set,ex=r.exif||{};
+    if(r._crc==null){r._crc=crc32(new Uint8Array(await r.blob.arrayBuffer()));}
+    files.push({name:pn,blob:r.blob,crc:r._crc,type:r.type||'image/jpeg'});
+    prows.push([i+1,pn,s.mtype||'',s.member,s.who||'',s.kind,s.light,s.dist,s.zoom,s.note,r.marks.length,r.W,r.H,f1(r.size/1048576),r.lumAvg,ex.model||'',ex.f35||'',ex.fmm?+ex.fmm.toFixed(2):'',ex.expo||'',ex.iso||'',r.how,r.taken||'',r.saved,r.ver]);
+    r.marks.forEach((m,k)=>{const sn=sampleName(i,k,m);if(withSamples)files.push({name:sn,data:dataURLbytes(m.patch)});
+      mrows.push([i+1,pn,s.mtype||'',s.member,s.who||'',m.method||'マグネットの色',s.kind,s.light,s.dist,s.zoom,s.note,k+1,m.bar,m.color,m.D,m.side,m.x,m.y,m.nx,m.ny,m.r,m.g,m.b,m.h,m.s,m.v,m.lum,m.hot,m.radOrig,m.guess,sn,r.W,r.H,ex.model||'',ex.f35||'',r.saved]);});
+    const {blob,thumb,...rest}=r;js.push({photo:pn,...rest,marks:r.marks.map((m,k)=>{const {patch,...mm}=m;return {...mm,sample:sampleName(i,k,m)};})});
+  }
+  files.push({name:'marks.csv',data:enc.encode(csv(mrows))});
+  files.push({name:'photos.csv',data:enc.encode(csv(prows))});
+  files.push({name:'data.json',data:enc.encode(JSON.stringify({ver:VER,made:localISO(new Date()),part:partNo,parts:partAll,colors:COLORS.map(c=>({color:c.name,D:c.D})),photos:js},null,1))});
+  files.push({name:'README.txt',data:enc.encode(`鉄筋の写真と色のデータ（${tag}${partAll>1?' '+partNo+'/'+partAll:''}）\r\nmarks.csv：タップ1つごと。「径の決め方」が「マグネットの色」なら色で決めた径（緑D10 青D13 黄D16 白D19 赤D22）。「図面の径」なら図面・配筋表から選んだ径で、実物と違っても分からないので確かさは下がる。x画素・y画素は写真の上の位置。\r\nphotos.csv：写真1枚ごと。\r\nsamples：タップした所の切り抜き（元の写真から）。\r\n読んだ色（赤緑青）は元の写真の、タップ位置の小さな丸（半径＝読み取り半径画素）の中の中央値です。\r\n`)});
+  return files;
+}
+let lastZips=[];
+async function makeZips(){
+  const all=await refresh();if(!all.length) throw new Error('記録した写真がありません');
+  const LIM=(window.__zipLimMB||200)*1048576, groups=[];let g=[],sz=0;
+  for(const r of all){if(g.length&&sz+r.size>LIM){groups.push(g);g=[];sz=0;}g.push(r);sz+=r.size;}
+  if(g.length)groups.push(g);
+  const tag=stamp(),out=[];let idx=0;
+  for(let p=0;p<groups.length;p++){$('expStat').textContent=`zipを作っています… ${p+1}/${groups.length}`;
+    const z=await buildPart(groups[p],idx,p+1,groups.length,tag);idx+=groups[p].length;
+    out.push({blob:z,name:`rebar_data_${tag}${groups.length>1?'_'+(p+1)+'of'+groups.length:''}.zip`,n:groups[p].length});}
+  log('zip',{parts:out.map(o=>({MB:+f1(o.blob.size/1048576),n:o.n}))});
+  return out;
+}
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},60000);}
+function showParts(){
+  const box=$('parts');box.innerHTML='';
+  if(lastZips.length<=1) return;
+  box.innerHTML='<div class="ng">大きいので分けました。1つずつ押して保存してください。</div>';
+  lastZips.forEach((z,i)=>{const b=document.createElement('button');b.textContent=`${i+1}つ目を保存（${z.n}枚・${f1(z.blob.size/1048576)}MB）`;b.onclick=()=>{download(z.blob,z.name);b.classList.add('on');};box.appendChild(b);});
+}
+$('bZip').onclick=async()=>{$('bZip').disabled=true;try{lastZips=await makeZips();
+    if(lastZips.length===1){download(lastZips[0].blob,lastZips[0].name);$('expStat').textContent=`zip（${f1(lastZips[0].blob.size/1048576)}MB）を書き出しました：${lastZips[0].name}。iPadは「ファイル」→「ダウンロード」に入ります。`;}
+    else{$('expStat').textContent=`${lastZips.length}つに分けました。`;showParts();}
+  }catch(e){$('expStat').innerHTML='<span class="ng">書き出しに失敗：'+esc(e.message||e)+'</span>';log('zipErr',{m:String(e.message||e)});}
+  $('bZip').disabled=false;};
+
+$('bShare').onclick=async()=>{try{if(!lastZips.length)lastZips=await makeZips();const fs=lastZips.map(z=>new File([z.blob],z.name,{type:'application/zip'}));
+  if(!navigator.canShare({files:fs}))throw new Error('この端末はzipの共有に対応していません。「zipで書き出し」を使ってください');
+  await navigator.share({files:fs});$('expStat').textContent='共有しました。';}catch(e){if(e.name!=='AbortError')$('expStat').innerHTML='<span class="ng">共有できません：'+esc(e.message||e)+'</span>';}};
+// ---------- メールで送る（共有画面） ----------
+const MAIL_MB=19;
+let mailParts=[];
+function canShareZip(){try{return !!(navigator.canShare&&navigator.canShare({files:[new File([new Uint8Array([80,75,5,6])],'t.zip',{type:'application/zip'})]}));}catch(_){return false;}}
+function flat(f){const n=f.name.split('/').pop();
+  if(f.blob) return new File([f.blob],n,{type:f.type||'image/jpeg'});
+  if(/\.csv$/.test(n)) return new File([f.data],n,{type:'text/csv'});
+  if(/\.png$/.test(n)) return new File([f.data],n,{type:'image/png'});
+  return new File([f.data],n.replace(/\.json$/,'.json.txt'),{type:'text/plain'});}
+$('bMail').onclick=async()=>{
+  const st=$('mailStat');$('mailParts').innerHTML='';mailParts=[];
+  if(!navigator.share||!navigator.canShare){st.innerHTML='<span class="ng">この端末（ブラウザ）では共有が使えません。下の「zipで書き出し」で保存して、メールに付けてください。</span>';log('mailNo');return;}
+  $('bMail').disabled=true;
+  try{
+    const all=await refresh();if(!all.length) throw new Error('記録した写真がありません');
+    const LIM=(window.__mailLimMB||MAIL_MB)*1048576,groups=[];let g=[],sz=0;
+    for(const r of all){if(g.length&&sz+r.size>LIM){groups.push(g);g=[];sz=0;}g.push(r);sz+=r.size;}
+    if(g.length)groups.push(g);
+    const zipOK=canShareZip(),tag=stamp();let idx=0;
+    for(let p=0;p<groups.length;p++){st.textContent=`送る準備をしています… ${p+1}/${groups.length}`;
+      const lab=groups.length>1?`${p+1}/${groups.length}`:'';
+      let files;
+      if(zipOK){const z=zipStore(await buildFiles(groups[p],idx,p+1,groups.length,tag,true));files=[new File([z],`rebar_data_${tag}${groups.length>1?'_'+(p+1)+'of'+groups.length:''}.zip`,{type:'application/zip'})];}
+      else{files=(await buildFiles(groups[p],idx,p+1,groups.length,tag,false)).map(flat).map(f=>f.name==='marks.csv'||f.name==='photos.csv'||f.name==='README.txt'||/json\.txt$/.test(f.name)?new File([f],tag+(lab?'_'+(p+1)+'of'+groups.length:'')+'_'+f.name,{type:f.type}):f);}
+      const mem=[...new Set(groups[p].map(r=>memLab(r.set)||'部材なし'))].join('、'),who=[...new Set(groups[p].map(r=>r.set.who).filter(Boolean))].join('、')||'名前なし';
+      const nMk=groups[p].reduce((a,r)=>a+r.marks.length,0),mb=files.reduce((a,f)=>a+f.size,0)/1048576;
+      mailParts.push({files,n:groups[p].length,mb,lab,title:`鉄筋データ ${lab||''}`.trim(),text:`鉄筋データ ${lab?lab+'（全'+groups.length+'通）':''}\n部材：${mem}\n撮った人：${who}\n写真 ${groups[p].length}枚・印 ${nMk}個\n（${tag}）`});
+      idx+=groups[p].length;}
+    if(!navigator.canShare({files:mailParts[0].files})) throw new Error('この端末はファイルの共有に対応していません');
+    const box=$('mailParts');
+    mailParts.forEach((mp,i)=>{const b=document.createElement('button');b.className='big';b.style.display='block';b.style.marginTop='6px';
+      b.textContent=`✉ ${mp.lab?mp.lab+'を':''}送る（写真${mp.n}枚・${f1(mp.mb)}MB）`;
+      b.onclick=async()=>{log('mailTap',{i:i+1,act:!!(navigator.userActivation&&navigator.userActivation.isActive)});try{await navigator.share({files:mp.files,title:mp.title,text:mp.text});mp.sent=true;b.className='';b.textContent=`✓ ${mp.lab?mp.lab+'は':''}送る画面に渡しました（写真${mp.n}枚）`;log('mailShared',{i:i+1,n:mp.n});
+          const left=mailParts.filter(x=>!x.sent).length;st.innerHTML=left?`あと${left}通です。次のボタンを押してください。`:'<span class="ok">全部渡しました。メールが送れたか、送信済みで確かめてください。</span>';}
+        catch(e){log('mailErr',{i:i+1,name:e.name,m:String(e.message||e)});if(e.name==='AbortError'){st.textContent='送る画面が閉じられました。もう一度押せば送れます。';return;}st.innerHTML='<span class="ng">送れませんでした：'+esc(e.message||e)+'。下の「zipで書き出し」で保存してメールに付けてください。</span>';log('mailErr',{m:String(e.message||e)});}};
+      box.appendChild(b);});
+    st.innerHTML=(mailParts.length>1?`${mailParts.length}通に分けました。↑ 赤いボタンを上から順に押してください。`:'↑ 赤い「✉ 送る」ボタンを押すと、送る画面が開きます。')+(zipOK?'':'<br>この端末ではzipを渡せないので、写真と表をそのまま付けます。');
+    log('mailReady',{parts:mailParts.map(m=>({n:m.n,MB:+f1(m.mb),files:m.files.length})),zipOK,act:!!(navigator.userActivation&&navigator.userActivation.isActive)});
+    box.firstChild.classList.add('pulse');box.scrollIntoView({behavior:'smooth',block:'center'});
+    // 1通だけで、押した直後のままなら、そのまま送る画面を開く
+    if(mailParts.length===1&&navigator.userActivation&&navigator.userActivation.isActive){box.firstChild.click();}
+  }catch(e){st.innerHTML='<span class="ng">準備できませんでした：'+esc(e.message||e)+'</span>';log('mailErr',{m:String(e.message||e)});}
+  $('bMail').disabled=false;
+};
+$('bClear').onclick=async()=>{if(!confirmArm('clear')){$('bClear').textContent='届いたのを確かめた → 本当に全部消す';setTimeout(()=>{$('bClear').textContent='全部消す';},5000);return;}
+  await dbClear();lastZips=[];$('parts').innerHTML='';$('bClear').textContent='全部消す';log('clear');refresh();$('expStat').textContent='全部消しました。';};
+$('bLog').onclick=async()=>{const t=`版 ${VER}\n${navigator.userAgent}\n`+LOG.join('\n');try{await navigator.clipboard.writeText(t);$('bLog').textContent='コピーしました';}catch(_){$('log').textContent=t;$('bLog').textContent='下の文字を長押しでコピー';}setTimeout(()=>{$('bLog').textContent='ログをコピー';},3000);};
+
+(async()=>{
+  try{db=await openDB();await refresh();}catch(e){$('sum').innerHTML='<span class="ng">端末の中に保存できません：'+esc(e.message||e)+'（プライベートブラウズでは使えません）</span>';log('dbErr',{m:String(e.message||e)});}
+  try{if(navigator.storage&&navigator.storage.persist){const p=await navigator.storage.persist();log('persist',{p});}}catch(_){}
+  let nav='';try{nav=(performance.getEntriesByType('navigation')[0]||{}).type||'';}catch(_){}
+  log('start',{ver:VER,w:innerWidth,h:innerHeight,nav});
+  try{const t=+sessionStorage.getItem('rebarCamOpen');if(t&&Date.now()-t<10*60*1000){sessionStorage.removeItem('rebarCamOpen');
+    camSay('カメラ画面から戻った時に、ページが読み直されて写真が消えたようです（端末の空きメモリが少ない時に起きます）。他のアプリを閉じてもう一度撮るか、「📹 ページの中で撮る」を使ってください。','ng');log('reloadedAfterCam',{sec:Math.round((Date.now()-t)/1000)});}}catch(_){}
+})();
+</script>
+</body></html>
